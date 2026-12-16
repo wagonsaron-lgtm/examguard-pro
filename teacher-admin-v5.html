@@ -638,6 +638,18 @@
           ⚠️ Wipe All Registered Schools 
         </button>
       </div>
+      
+        <div id="schoolSuperPinEditor" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.12);">
+          <div style="font-size:0.74rem; color:#fbbf24; font-weight:bold;">
+            🔑 Selected School Super Admin PIN
+          </div>
+          <div id="currentSchoolSuperPinDisplay" style="font-size:0.74rem; color:#cbd5e1;"></div>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="newSchoolSuperPinInput" class="input-field" placeholder="Set custom Super PIN for selected school" style="flex:1;">
+            <button type="button" id="saveSchoolSuperPinBtn" class="btn-secondary" style="white-space:nowrap;">Save PIN</button>
+          </div>
+        </div>
+
       <div id="superAdminStatusMsg" style="font-size: 0.74rem; color: #94a3b8;"></div>
     </div>
 
@@ -880,6 +892,65 @@
 
     
     const SUPER_ADMIN_PIN = "SUPER2026";
+
+    const SUPER_PINS_STORAGE_KEY = "examguard_school_super_pins_v1";
+
+    function loadSchoolSuperPinsMap() {
+      try {
+        return JSON.parse(localStorage.getItem(SUPER_PINS_STORAGE_KEY) || "{}") || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveSchoolSuperPinsMap(mapObj) {
+      localStorage.setItem(SUPER_PINS_STORAGE_KEY, JSON.stringify(mapObj));
+    }
+
+    function deriveDefaultSuperPin(schoolId, inviteCode = "") {
+      const cleanId = String(schoolId || "SCHOOL").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6);
+      const cleanCode = String(inviteCode || "2026").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(-4);
+      return "SA-" + cleanId + "-" + cleanCode;
+    }
+
+    function getSchoolSuperPin(schoolId) {
+      if (!schoolId) return SUPER_ADMIN_PIN;
+      const mapObj = loadSchoolSuperPinsMap();
+      if (mapObj[schoolId]) return mapObj[schoolId];
+      if (SCHOOLS[schoolId]?.super_admin_pin) return SCHOOLS[schoolId].super_admin_pin;
+      const fallbackPin = deriveDefaultSuperPin(schoolId, SCHOOLS[schoolId]?.invite_code || "");
+      mapObj[schoolId] = fallbackPin;
+      saveSchoolSuperPinsMap(mapObj);
+      if (SCHOOLS[schoolId]) SCHOOLS[schoolId].super_admin_pin = fallbackPin;
+      return fallbackPin;
+    }
+
+    function setSchoolSuperPin(schoolId, pinValue) {
+      if (!schoolId || !pinValue) return;
+      const cleanPin = String(pinValue).trim();
+      if (!cleanPin) return;
+      const mapObj = loadSchoolSuperPinsMap();
+      mapObj[schoolId] = cleanPin;
+      saveSchoolSuperPinsMap(mapObj);
+      if (SCHOOLS[schoolId]) SCHOOLS[schoolId].super_admin_pin = cleanPin;
+    }
+
+    function refreshSelectedSchoolSuperPinUi() {
+      const displayEl = document.getElementById("currentSchoolSuperPinDisplay");
+      const inputEl = document.getElementById("newSchoolSuperPinInput");
+      const targetId = gateSchoolSelect?.value;
+      if (!displayEl) return;
+      if (!targetId) {
+        displayEl.textContent = "No school selected.";
+        if (inputEl) inputEl.value = "";
+        return;
+      }
+      const schoolName = SCHOOLS[targetId]?.school_name || targetId;
+      const pinVal = getSchoolSuperPin(targetId);
+      displayEl.textContent = schoolName + " Super PIN: " + pinVal;
+      if (inputEl) inputEl.value = pinVal;
+    }
+
     const unlockSuperAdminBtn = document.getElementById("unlockSuperAdminBtn");
     const superAdminPinInput = document.getElementById("superAdminPinInput");
     const superAdminActionsRow = document.getElementById("superAdminActionsRow");
@@ -913,12 +984,16 @@
     }
 
     unlockSuperAdminBtn?.addEventListener("click", () => {
-      if ((superAdminPinInput?.value || "").trim() === SUPER_ADMIN_PIN) {
+      const enteredSaPin = (superAdminPinInput?.value || "").trim();
+      const selectedSchoolId = gateSchoolSelect?.value;
+      const schoolSpecificPin = getSchoolSuperPin(selectedSchoolId);
+      if (enteredSaPin && (enteredSaPin === SUPER_ADMIN_PIN || enteredSaPin === schoolSpecificPin)) {
         superAdminActionsRow.style.display = "flex";
         superAdminPinInput.value = "";
-        superAdminStatusMsg.textContent = "Super Admin unlocked.";
+        refreshSelectedSchoolSuperPinUi();
+        superAdminStatusMsg.textContent = "Super Admin unlocked for " + (SCHOOLS[selectedSchoolId]?.school_name || selectedSchoolId || "portal") + ".";
       } else {
-        superAdminStatusMsg.textContent = "Invalid Super Admin PIN.";
+        superAdminStatusMsg.textContent = "Invalid Super Admin PIN for selected school.";
       }
     });
 
@@ -1165,15 +1240,41 @@
           `;
         }
 
+        const generatedSuperPin = deriveDefaultSuperPin(schoolId, inviteCode);
+        setSchoolSuperPin(schoolId, generatedSuperPin);
+        if (SCHOOLS[schoolId]) SCHOOLS[schoolId].super_admin_pin = generatedSuperPin;
         if (teacherPinInput) teacherPinInput.value = inviteCode;
         if (pinError) pinError.style.display = "none";
-        return { schoolId, cleanedName, inviteCode };
+        return { schoolId, cleanedName, inviteCode, superAdminPin: generatedSuperPin };
       } catch (err) {
         console.error("registerNewSchoolFlow error:", err);
         alert("Error creating school: " + err.message);
         return null;
       }
     }
+
+    
+    gateSchoolSelect?.addEventListener("change", () => {
+      if (superAdminActionsRow && superAdminActionsRow.style.display !== "none") {
+        refreshSelectedSchoolSuperPinUi();
+      }
+    });
+
+    document.getElementById("saveSchoolSuperPinBtn")?.addEventListener("click", () => {
+      const targetId = gateSchoolSelect?.value;
+      const newPin = (document.getElementById("newSchoolSuperPinInput")?.value || "").trim();
+      if (!targetId) {
+        superAdminStatusMsg.textContent = "Select a school first.";
+        return;
+      }
+      if (!newPin) {
+        superAdminStatusMsg.textContent = "Enter a valid Super PIN.";
+        return;
+      }
+      setSchoolSuperPin(targetId, newPin);
+      refreshSelectedSchoolSuperPinUi();
+      superAdminStatusMsg.textContent = "Updated Super PIN for " + (SCHOOLS[targetId]?.school_name || targetId) + ".";
+    });
 
     document.getElementById("gateCreateSchoolBtn")?.addEventListener("click", async () => {
       const inp = document.getElementById("gateNewSchoolName");
