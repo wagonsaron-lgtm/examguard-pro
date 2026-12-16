@@ -622,6 +622,26 @@
       <div id="gateGeneratedSchoolBox"></div>
     </div>
 
+    <div id="superAdminPanel" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+      <div style="font-size: 0.8rem; font-weight: bold; color: #f59e0b;">
+        🛡️ Super Admin Control (Delete Registered Schools)
+      </div>
+      <div id="superAdminLockRow" style="display: flex; gap: 6px;">
+        <input type="password" id="superAdminPinInput" class="input-field" placeholder="Super Admin PIN (e.g. SUPER2026)" style="flex: 1;">
+        <button type="button" id="unlockSuperAdminBtn" class="btn-secondary" style="white-space: nowrap;">Unlock</button>
+      </div>
+      <div id="superAdminActionsRow" style="display: none; flex-direction: column; gap: 6px;">
+        <button type="button" id="deleteSelectedSchoolBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: #f59e0b; color: #fbbf24;">
+          🗑️ Delete Selected School (Local + Supabase)
+        </button>
+        <button type="button" id="wipeAllSchoolsBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: var(--danger); color: var(--danger);">
+          ⚠️ Wipe All Registered Schools (Local + Supabase)
+        </button>
+      </div>
+      <div id="superAdminStatusMsg" style="font-size: 0.74rem; color: #94a3b8;"></div>
+    </div>
+
+
     <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
       Default School Teacher PINs (Customizable in Supabase):<br>
       • Keranio Medhanialem: <code>2026</code> or <code>KR2026</code><br>
@@ -858,6 +878,96 @@
     const host = window.location.hostname.toLowerCase();
     const urlParams = new URLSearchParams(window.location.search);
     const paramSchool = urlParams.get("school");
+
+    
+    const SUPER_ADMIN_PIN = "SUPER2026";
+    const unlockSuperAdminBtn = document.getElementById("unlockSuperAdminBtn");
+    const superAdminPinInput = document.getElementById("superAdminPinInput");
+    const superAdminActionsRow = document.getElementById("superAdminActionsRow");
+    const superAdminStatusMsg = document.getElementById("superAdminStatusMsg");
+    const deleteSelectedSchoolBtn = document.getElementById("deleteSelectedSchoolBtn");
+    const wipeAllSchoolsBtn = document.getElementById("wipeAllSchoolsBtn");
+
+    function syncLocalSchoolStorage(remainingSchoolsObj) {
+      Object.keys(localStorage).forEach((key) => {
+        if (!/school|examguard|tenant/i.test(key)) return;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key));
+          if (Array.isArray(parsed)) {
+            const validIds = new Set(Object.keys(remainingSchoolsObj));
+            const filtered = parsed.filter((item) => {
+              const id = typeof item === "string" ? item : (item?.school_id || item?.id || item?.slug || "");
+              return validIds.has(String(id));
+            });
+            localStorage.setItem(key, JSON.stringify(filtered));
+          } else if (parsed && typeof parsed === "object") {
+            const cleaned = {};
+            Object.keys(remainingSchoolsObj).forEach((id) => {
+              if (Object.prototype.hasOwnProperty.call(parsed, id)) {
+                cleaned[id] = parsed[id];
+              }
+            });
+            localStorage.setItem(key, JSON.stringify(cleaned));
+          }
+        } catch (_) {}
+      });
+    }
+
+    unlockSuperAdminBtn?.addEventListener("click", () => {
+      if ((superAdminPinInput?.value || "").trim() === SUPER_ADMIN_PIN) {
+        superAdminActionsRow.style.display = "flex";
+        superAdminPinInput.value = "";
+        superAdminStatusMsg.textContent = "Super Admin unlocked.";
+      } else {
+        superAdminStatusMsg.textContent = "Invalid Super Admin PIN.";
+      }
+    });
+
+    deleteSelectedSchoolBtn?.addEventListener("click", async () => {
+      const targetId = gateSchoolSelect?.value;
+      if (!targetId) return;
+      const targetName = SCHOOLS[targetId]?.school_name || targetId;
+      if (!confirm(`Delete "${targetName}" (${targetId}) from local state and Supabase school_invites?`)) return;
+
+      delete SCHOOLS[targetId];
+      syncLocalSchoolStorage(SCHOOLS);
+
+      try {
+        if (supabase && typeof supabase.from === "function") {
+          const { error } = await supabase.from("school_invites").delete().eq("school_id", targetId);
+          if (error) throw error;
+        }
+        populateSchoolDropdown();
+        superAdminStatusMsg.textContent = `Deleted "${targetName}" from local storage and Supabase.`;
+      } catch (err) {
+        populateSchoolDropdown();
+        superAdminStatusMsg.textContent = `Removed locally; Supabase note: ${err.message || err}`;
+      }
+    });
+
+    wipeAllSchoolsBtn?.addEventListener("click", async () => {
+      const checkWord = prompt('Type DELETE to wipe all registered schools from local storage and Supabase school_invites:');
+      if (checkWord !== "DELETE") {
+        superAdminStatusMsg.textContent = "Wipe cancelled.";
+        return;
+      }
+
+      const idsToDelete = Object.keys(SCHOOLS);
+      SCHOOLS = {};
+      syncLocalSchoolStorage(SCHOOLS);
+
+      try {
+        if (supabase && typeof supabase.from === "function" && idsToDelete.length > 0) {
+          const { error } = await supabase.from("school_invites").delete().in("school_id", idsToDelete);
+          if (error) throw error;
+        }
+        populateSchoolDropdown("");
+        superAdminStatusMsg.textContent = "All registered schools wiped from local storage and Supabase.";
+      } catch (err) {
+        populateSchoolDropdown("");
+        superAdminStatusMsg.textContent = `Wiped locally; Supabase note: ${err.message || err}`;
+      }
+    });
 
     function populateSchoolDropdown(selectedId = null) {
       const currentVal = selectedId || gateSchoolSelect.value || "keranio_school";
