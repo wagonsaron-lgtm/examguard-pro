@@ -391,6 +391,17 @@
       backdrop-filter: blur(10px);
     }
 
+    .fallback-banner {
+      margin-top: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 0.75rem;
+      display: none;
+    }
+
     .student-input, .school-select {
       background: rgba(7, 11, 20, 0.65);
       border: 1px solid var(--glass-border);
@@ -543,16 +554,21 @@
       </div>
     </div>
 
-    <!-- Column 2: Student One-Way Camera Feed -->
+    <!-- Column 2: Student One-Way Camera Feed / Desktop Guard Fallback -->
     <div class="panel">
       <select id="schoolSelect" class="school-select" title="School Tenant">
         <option value="keranio_school">🏫 Keranio Medhanialem</option>
         <option value="omega_school">🏫 Omega School</option>
       </select>
 
+      <select id="proctoringModeSelect" class="school-select" title="Proctoring Mode">
+        <option value="desktop-guard">🖥️ Desktop Guard (No Cam/Mic Fallback + Session Guard)</option>
+        <option value="strict-av">🎥 Strict Cam & Mic Proctoring (Required)</option>
+      </select>
+
       <input type="text" id="studentNameInput" class="student-input" placeholder="Student Full Name / ID (e.g., Abrish - Sec 12-4)" value="Student #01">
 
-      <button id="startBtn" class="primary-btn" disabled>Start Exam & Camera Monitor (Full-Screen)</button>
+      <button id="startBtn" class="primary-btn" disabled>Start Exam & Monitor (Full-Screen)</button>
 
       <div class="video-container">
         <div id="statusBadge" class="status-badge">Loading AI Models...</div>
@@ -560,8 +576,10 @@
         <canvas id="output_canvas"></canvas>
       </div>
 
-      <div style="font-size: 0.75rem; color: #94a3b8; text-align: center;">
-        🔒 Read-Only Locked Exam + One-Way CCTV Proctoring Active.
+      <div id="fallbackBanner" class="fallback-banner"></div>
+
+      <div id="monitorFooterNote" style="font-size: 0.75rem; color: #94a3b8; text-align: center;">
+        🔒 Read-Only Locked Exam + Desktop Session Guard / One-Way CCTV Active.
       </div>
     </div>
 
@@ -631,10 +649,26 @@
     const urlParams = new URLSearchParams(window.location.search);
     const paramSchool = urlParams.get("school");
     const paramInvite = urlParams.get("invite");
+    const paramProctorMode = urlParams.get("proctor");
     const host = window.location.hostname.toLowerCase();
 
     const schoolSelect = document.getElementById("schoolSelect");
+    const proctoringModeSelect = document.getElementById("proctoringModeSelect");
+    const fallbackBanner = document.getElementById("fallbackBanner");
     const schoolHeaderBadge = document.getElementById("schoolHeaderBadge");
+
+    if (paramProctorMode === "strict-av" || paramProctorMode === "desktop-guard") {
+      proctoringModeSelect.value = paramProctorMode;
+    }
+
+    let desktopFallbackActive = false;
+    let desktopHeartbeatInterval = null;
+
+    function showFallbackNotice(message) {
+      if (!fallbackBanner) return;
+      fallbackBanner.textContent = message;
+      fallbackBanner.style.display = "block";
+    }
 
     function ensureSchoolOption(code, label = null) {
       if (!code) return;
@@ -875,6 +909,7 @@
       examSubmitted = true;
       running = false;
       if (examTimerInterval) clearInterval(examTimerInterval);
+      if (desktopHeartbeatInterval) clearInterval(desktopHeartbeatInterval);
 
       submitExamBtn.disabled = true;
       submitExamBtn.textContent = "Sending Final Report to Teacher...";
@@ -953,9 +988,9 @@
       en: {
         title: "STUDENT EXAMINATION PORTAL — AI PROCTORING",
         loading: "Loading AI Models...",
-        ready: "Camera & AI Models Ready",
-        startBtn: "Start Exam & Camera Monitor (Full-Screen)",
-        monitoringBtn: "Exam In Progress (Camera Monitored)...",
+        ready: "Ready (Desktop Guard / AI)",
+        startBtn: "Start Exam & Monitor (Full-Screen)",
+        monitoringBtn: "Exam In Progress (Session Monitored)...",
         lblRisk: "Suspicion Risk Score",
         lblBrowser: "Browser & Screen Security",
         lblAudio: "Mic & Whisper Detection",
@@ -967,15 +1002,18 @@
         warning: "Warning",
         danger: "HIGH CHEATING RISK!",
         safeBadge: "Status: Normal & Focused",
+        desktopGuardBadge: "Desktop Guard: No Cam/Mic — Session Active",
         browserLocked: "Focused & Full-Screen",
         tabSwitched: "TAB SWITCH / WINDOW LEFT!",
         fullscreenExit: "EXITED FULL-SCREEN!",
         copyAttempt: "COPY/PASTE BLOCKED!",
         quiet: "Quiet",
+        noMic: "No Mic (Desktop Guard)",
         calibrating: "Calibrating room noise...",
         speaking: "Speech / Loud Noise",
         whispering: "Whispering Detected",
         focused: "Focused (Center)",
+        noCam: "No Cam (Desktop Guard)",
         headTurned: "Head Turned Sideways",
         lookingDown: "Looking Down (Phone/Notes)",
         sideEye: "Side-Eye Gaze Detected",
@@ -991,9 +1029,9 @@
       am: {
         title: "የተማሪዎች ፈተና ፖርታል — AI የፈተና መቆጣጠሪያ",
         loading: "AI ሞዴሎች እየተጫኑ ነው...",
-        ready: "ካሜራ እና AI ዝግጁ ናቸው",
-        startBtn: "ፈተና እና የካሜራ ክትትል ጀምር (Full-Screen)",
-        monitoringBtn: "ፈተናው እየተካሄደ ነው (ካሜራ ክትትል ላይ ነው)...",
+        ready: "ዝግጁ ነው (Desktop Guard / AI)",
+        startBtn: "ፈተና እና ክትትል ጀምር (Full-Screen)",
+        monitoringBtn: "ፈተናው እየተካሄደ ነው (ክትትል ላይ ነው)...",
         lblRisk: "የጥርጣሬ ነጥብ (Risk Score)",
         lblBrowser: "የብራውዘር እና ስክሪን ቁጥጥር",
         lblAudio: "የድምጽ እና የሹክሹክታ መለያ",
@@ -1005,15 +1043,18 @@
         warning: "ጥርጣሬ",
         danger: "ከፍተኛ የኩረጃ ምልክት!",
         safeBadge: "ሁኔታው ሰላማዊ ነው",
+        desktopGuardBadge: "Desktop Guard: ካሜራ/ማይክ የለም — Session ክትትል ላይ ነው",
         browserLocked: "ስክሪኑ ተቆልፏል (መደበኛ)",
         tabSwitched: "ሌላ ታብ / መስኮት ተከፍቷል!",
         fullscreenExit: "ከሙሉ ስክሪን (Full-Screen) ወጥቷል!",
         copyAttempt: "ኮፒ / ፔስት ተሞክሯል!",
         quiet: "ጸጥታ",
+        noMic: "ማይክሮፎን የለም (Desktop Guard)",
         calibrating: "የክፍሉን ጸጥታ እየለካ ነው...",
         speaking: "ንግግር / ከፍተኛ ድምጽ ተሰምቷል",
         whispering: "ሹክሹክታ ተሰምቷል",
         focused: "ቀጥታ (ትኩረት ላይ)",
+        noCam: "ካሜራ የለም (Desktop Guard)",
         headTurned: "ጭንቅላት ወደ ጎን ዞሯል",
         lookingDown: "ወደ ታች አጎንብሷል",
         sideEye: "ዓይን ወደ ጎን ሰርቋል",
@@ -1093,6 +1134,7 @@
       browserStatus.style.color = "var(--danger)";
       riskScore = Math.min(100, riskScore + penalty);
       addLog(msg);
+      updateRiskScore(0, msg);
       if (riskScore >= 70) {
         captureAndStreamSnapshot(msg, false);
       }
@@ -1139,7 +1181,7 @@
       ]);
 
       if (error) {
-        setDbConnectionState(false, "Reconnecting...");
+        setDbConnectionState(false, navigator.onLine ? "Reconnecting..." : "Offline / Slow Net");
       } else {
         setDbConnectionState(true, "✓");
       }
@@ -1160,6 +1202,16 @@
       } else {
         snapCtx.fillStyle = "#0b0f19";
         snapCtx.fillRect(0, 0, snapCanvas.width, snapCanvas.height);
+        snapCtx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+        snapCtx.lineWidth = 2;
+        snapCtx.strokeRect(10, 10, snapCanvas.width - 20, snapCanvas.height - 44);
+        snapCtx.fillStyle = "#22d3ee";
+        snapCtx.font = "bold 14px sans-serif";
+        snapCtx.fillText("DESKTOP GUARD SESSION ACTIVE", 24, 72);
+        snapCtx.fillStyle = "#cbd5e1";
+        snapCtx.font = "12px sans-serif";
+        snapCtx.fillText("No local camera/mic hardware on lab PC", 24, 98);
+        snapCtx.fillText(`Student: ${studentNameInput.value.trim() || "Student #01"}`, 24, 122);
       }
 
       snapCtx.fillStyle = "rgba(0,0,0,0.75)";
@@ -1174,7 +1226,6 @@
     function captureAndStreamSnapshot(reason, isHeartbeat = false) {
       if (examSubmitted) return;
       const now = Date.now();
-      if (!video.videoWidth) return;
 
       if (isHeartbeat) {
         if (now - lastHeartbeatTime < 15000) return;
@@ -1184,14 +1235,16 @@
         lastSnapshotTime = now;
       }
 
-      const bannerText = isHeartbeat ? "LIVE CCTV" : `RISK: ${Math.round(riskScore)}%`;
+      const bannerText = isHeartbeat
+        ? (desktopFallbackActive ? "DESKTOP GUARD" : "LIVE CCTV")
+        : `RISK: ${Math.round(riskScore)}%`;
       const bannerColor = isHeartbeat ? "#00e676" : "#ff3b3b";
       const imageDataUrl = captureFrameDataUrl(bannerText, bannerColor);
       const studentName = studentNameInput.value.trim() || "Student #01";
       const schoolId = schoolSelect.value;
 
       streamRecordToSupabase({
-        id: (isHeartbeat ? "CCTV-" : "EV-") + now,
+        id: (isHeartbeat ? (desktopFallbackActive ? "GUARD-" : "CCTV-") : "EV-") + now,
         schoolId: schoolId,
         studentName: studentName,
         riskScore: isHeartbeat ? Math.max(0, Math.round(riskScore)) : Math.round(riskScore),
@@ -1205,37 +1258,41 @@
       await fetchActiveExamForSchool();
       statusBadge.textContent = t("loading");
 
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
-      );
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+        );
 
-      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-          delegate: "GPU"
-        },
-        outputFaceBlendshapes: true,
-        runningMode: "VIDEO",
-        numFaces: 2
-      });
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate: "GPU"
+          },
+          outputFaceBlendshapes: true,
+          runningMode: "VIDEO",
+          numFaces: 2
+        });
 
-      handLandmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 2
-      });
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 2
+        });
 
-      objectDetector = await ObjectDetector.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite",
-          delegate: "GPU"
-        },
-        scoreThreshold: 0.45,
-        runningMode: "VIDEO"
-      });
+        objectDetector = await ObjectDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite",
+            delegate: "GPU"
+          },
+          scoreThreshold: 0.45,
+          runningMode: "VIDEO"
+        });
+      } catch (aiErr) {
+        console.warn("Vision models not loaded (offline/low-spec lab PC):", aiErr);
+      }
 
       await refreshDbConnectionStatus();
 
@@ -1250,13 +1307,14 @@
         dbBadge.innerHTML = `<span class="db-spinner" aria-hidden="true"></span><span>${statusLabel || "✓"}</span>`;
       } else {
         dbBadge.classList.remove("connected");
-        dbBadge.innerHTML = `<span class="db-spinner" aria-hidden="true"></span><span>${statusLabel || "Connecting..."}</span>`;
+        const fallbackLabel = navigator.onLine ? "Reconnecting..." : "Offline / Slow Net";
+        dbBadge.innerHTML = `<span class="db-spinner" aria-hidden="true"></span><span>${statusLabel || fallbackLabel}</span>`;
       }
     }
 
     async function refreshDbConnectionStatus() {
       if (!navigator.onLine) {
-        setDbConnectionState(false, "Connecting...");
+        setDbConnectionState(false, "Offline / Slow Net");
         return;
       }
       setDbConnectionState(false, "Connecting...");
@@ -1265,15 +1323,15 @@
         if (!error) {
           setDbConnectionState(true, "✓");
         } else {
-          setDbConnectionState(false, "Connecting...");
+          setDbConnectionState(false, "Reconnecting...");
         }
       } catch (_) {
-        setDbConnectionState(false, "Connecting...");
+        setDbConnectionState(false, "Reconnecting...");
       }
     }
 
     window.addEventListener("offline", () => {
-      setDbConnectionState(false, "Connecting...");
+      setDbConnectionState(false, "Offline / Slow Net");
     });
 
     window.addEventListener("online", () => {
@@ -1288,11 +1346,56 @@
 
     initApp();
 
+    function activateDesktopGuardFallback(reasonDetail = "No camera/mic detected on desktop") {
+      desktopFallbackActive = true;
+      running = true;
+      startBtn.textContent = t("monitoringBtn");
+      startBtn.disabled = true;
+      studentNameInput.disabled = true;
+      schoolSelect.disabled = true;
+      proctoringModeSelect.disabled = true;
+
+      browserStatus.textContent = `${t("browserLocked")} (Desktop Guard)`;
+      browserStatus.style.color = "var(--accent)";
+      faceStatus.textContent = t("noCam");
+      handStatus.textContent = t("noCam");
+      objectStatus.textContent = "Session Guard Active";
+      audioStatus.textContent = t("noMic");
+
+      statusBadge.textContent = t("desktopGuardBadge");
+      statusBadge.style.borderColor = "var(--warning)";
+      statusBadge.style.color = "#fde68a";
+      showFallbackNotice(
+        `🖥️ ${reasonDetail}. Running in Desktop Guard mode (tab switch, window blur, fullscreen & copy/paste monitoring active).`
+      );
+
+      startExamTimer();
+      captureAndStreamSnapshot("Desktop Guard Session Started (No Cam/Mic)", true);
+
+      if (desktopHeartbeatInterval) clearInterval(desktopHeartbeatInterval);
+      desktopHeartbeatInterval = setInterval(() => {
+        if (running && !examSubmitted) {
+          captureAndStreamSnapshot("Desktop Guard Session Check-In", true);
+        }
+      }, 15000);
+    }
+
     startBtn.addEventListener("click", async () => {
       if (running || examSubmitted) return;
+      const selectedMode = proctoringModeSelect.value;
+
       try {
         if (document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (selectedMode === "desktop-guard") {
+            activateDesktopGuardFallback("Browser media API unavailable on this lab desktop");
+            return;
+          }
+          alert("Camera/Microphone API is not available on this device.");
+          return;
         }
 
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -1305,13 +1408,17 @@
         });
         activeMediaStream = stream;
 
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        const source = audioContext.createMediaStreamSource(stream);
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.4;
-        source.connect(analyser);
-        frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        try {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const source = audioContext.createMediaStreamSource(stream);
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 512;
+          analyser.smoothingTimeConstant = 0.4;
+          source.connect(analyser);
+          frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        } catch (_) {
+          audioStatus.textContent = t("noMic");
+        }
 
         video.srcObject = stream;
         video.addEventListener("loadeddata", () => {
@@ -1320,13 +1427,22 @@
           startBtn.disabled = true;
           studentNameInput.disabled = true;
           schoolSelect.disabled = true;
+          proctoringModeSelect.disabled = true;
           browserStatus.textContent = t("browserLocked");
 
           startExamTimer();
-          predictWebcam();
+          if (faceLandmarker && handLandmarker && objectDetector) {
+            predictWebcam();
+          } else {
+            activateDesktopGuardFallback("Vision models unavailable — running Desktop Session Guard");
+          }
         });
       } catch (err) {
-        alert("Camera/Mic permission error: " + err.message);
+        if (selectedMode === "desktop-guard") {
+          activateDesktopGuardFallback(`No camera/mic hardware or permission (${err.name || err.message})`);
+        } else {
+          alert("Camera/Mic required for Strict Cam & Mic mode: " + err.message + "\nSwitch mode to 'Desktop Guard' if this lab PC has no camera or mic.");
+        }
       }
     });
 
@@ -1376,7 +1492,7 @@
     }
 
     async function predictWebcam() {
-      if (!running || examSubmitted) return;
+      if (!running || examSubmitted || desktopFallbackActive) return;
 
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
@@ -1538,7 +1654,7 @@
         updateRiskScore(suspicionDelta, activeReasons[0] || "");
       }
 
-      if (running && !examSubmitted) {
+      if (running && !examSubmitted && !desktopFallbackActive) {
         window.requestAnimationFrame(predictWebcam);
       }
     }
@@ -1553,9 +1669,9 @@
         riskFill.style.backgroundColor = "var(--safe)";
         riskText.textContent = `${rounded}% - ${t("normal")}`;
         riskText.style.color = "var(--safe)";
-        statusBadge.textContent = t("safeBadge");
-        statusBadge.style.borderColor = "var(--safe)";
-        statusBadge.style.color = "var(--safe)";
+        statusBadge.textContent = desktopFallbackActive ? t("desktopGuardBadge") : t("safeBadge");
+        statusBadge.style.borderColor = desktopFallbackActive ? "var(--warning)" : "var(--safe)";
+        statusBadge.style.color = desktopFallbackActive ? "#fde68a" : "var(--safe)";
       } else if (rounded < 70) {
         riskFill.style.backgroundColor = "var(--warning)";
         riskText.textContent = `${rounded}% - ${t("warning")}`;

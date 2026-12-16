@@ -120,6 +120,36 @@
       box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
     }
 
+    .pin-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .pin-input-wrap .input-field {
+      padding-right: 46px;
+    }
+
+    .toggle-pin-btn {
+      position: absolute;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.18s ease;
+    }
+
+    .toggle-pin-btn:hover {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
     .select-field option {
       background: #0f172a;
       color: #f1f5f9;
@@ -155,6 +185,10 @@
       font-weight: 700;
       font-size: 0.82rem;
       font-family: inherit;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       transition: all 0.2s ease;
     }
 
@@ -162,6 +196,17 @@
       border-color: rgba(34, 211, 238, 0.45);
       background: rgba(34, 211, 238, 0.09);
       box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
+    }
+
+    .btn-telegram {
+      background: rgba(38, 165, 228, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+    }
+
+    .btn-telegram:hover {
+      background: rgba(38, 165, 228, 0.24);
+      border-color: #38bdf8;
     }
 
     .dashboard-wrap {
@@ -538,8 +583,23 @@
     </div>
 
     <div>
-      <label style="font-size: 0.78rem; color: #94a3b8;">Teacher Access PIN / School Code</label>
-      <input type="password" id="teacherPinInput" maxlength="20" class="input-field" style="margin-top: 4px; letter-spacing: 2px; font-weight: bold;" placeholder="e.g. 2026 or KR2026">
+      <label for="teacherPinInput" style="font-size: 0.78rem; color: #94a3b8;">Teacher Access PIN / School Code</label>
+      <div class="pin-input-wrap">
+        <input
+          type="password"
+          id="teacherPinInput"
+          name="teacher_pin"
+          autocomplete="current-password"
+          maxlength="20"
+          class="input-field"
+          style="letter-spacing: 2px; font-weight: bold;"
+          placeholder="e.g. 2026 or KR2026"
+        >
+        <button type="button" id="togglePinBtn" class="toggle-pin-btn" title="Show / Hide PIN" aria-label="Show or hide PIN">👁️</button>
+      </div>
+      <div style="font-size: 0.71rem; color: #94a3b8; margin-top: 4px;">
+        Browser password managers can save/autofill this PIN — lock/clear credentials on shared lab PCs after use.
+      </div>
     </div>
 
     <div id="pinError" style="color: var(--danger); font-size: 0.8rem; display: none;">
@@ -556,7 +616,7 @@
         ከከራንዮ እና ከኦሜጋ ውጪ አዲስ ትምህርት ቤት (ለምሳሌ <strong>Addis Swa</strong>) ስሙን አስገብተው ወዲያውኑ ኮድ እና የመጋበዣ ሊንክ ያውጡ።
       </div>
       <input type="text" id="gateNewSchoolName" class="input-field" placeholder="አዲስ ትምህርት ቤት ስም (e.g. Addis Swa)">
-      <button type="button" id="gateCreateSchoolBtn" class="btn-secondary" style="width:100%; border-color: var(--safe); color: var(--safe);">
+      <button type="button" id="gateCreateSchoolBtn" class="btn-secondary" style="width:100%; justify-content:center; border-color: var(--safe); color: var(--safe);">
         ✨ Create School & Auto-Generate Invite Link
       </button>
       <div id="gateGeneratedSchoolBox"></div>
@@ -585,6 +645,7 @@
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <span id="activeSchoolPill" class="school-pill">🏫 School: —</span>
         <button id="copyStudentLinkBtn" class="btn-secondary">🔗 Copy Student Exam Link</button>
+        <a id="topbarTelegramShareBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
         <button id="logoutBtn" class="btn-secondary" style="border-color: var(--danger); color: #ff8a80;">Lock Portal</button>
       </div>
     </div>
@@ -732,7 +793,7 @@
           <!-- TEXT / PASTE MCQ MODE -->
           <div id="textBuilderArea" style="display: none; flex-direction: column; gap: 10px;">
             <div id="textQuestionsContainer" style="max-height: 360px; overflow-y: auto; padding-right: 4px;"></div>
-            <button id="addTextQuestionBtn" class="btn-secondary" style="width: 100%; border-style: dashed;">
+            <button id="addTextQuestionBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-style: dashed;">
               + Add Another Question
             </button>
           </div>
@@ -782,9 +843,17 @@
     const detectedDomainNote = document.getElementById("detectedDomainNote");
     const gateSchoolSelect = document.getElementById("gateSchoolSelect");
     const teacherPinInput = document.getElementById("teacherPinInput");
+    const togglePinBtn = document.getElementById("togglePinBtn");
     const pinError = document.getElementById("pinError");
     const unlockPortalBtn = document.getElementById("unlockPortalBtn");
     const activeSchoolPill = document.getElementById("activeSchoolPill");
+    const topbarTelegramShareBtn = document.getElementById("topbarTelegramShareBtn");
+
+    togglePinBtn.addEventListener("click", () => {
+      const isPassword = teacherPinInput.type === "password";
+      teacherPinInput.type = isPassword ? "text" : "password";
+      togglePinBtn.textContent = isPassword ? "🙈" : "👁️";
+    });
 
     const host = window.location.hostname.toLowerCase();
     const urlParams = new URLSearchParams(window.location.search);
@@ -870,9 +939,21 @@
       return `${baseDir}/teacher-admin-v5.html?school=${encodeURIComponent(schoolId)}`;
     }
 
+    function buildTelegramShareUrl(targetUrl, shareText) {
+      return `https://t.me/share/url?url=${encodeURIComponent(targetUrl)}&text=${encodeURIComponent(shareText)}`;
+    }
+
     function renderGeneratedLinks(schoolId, schoolName, inviteCode) {
       const studentExamUrl = getStudentExamUrl(schoolId);
       const teacherScopedUrl = getTeacherPortalUrl(schoolId);
+      const studentTgUrl = buildTelegramShareUrl(
+        studentExamUrl,
+        `🏫 ${schoolName} — Student Exam Portal Link: ${studentExamUrl}`
+      );
+      const teacherTgUrl = buildTelegramShareUrl(
+        teacherScopedUrl,
+        `🛡️ ${schoolName} — Teacher Portal Link (Teacher PIN: ${inviteCode}): ${teacherScopedUrl}`
+      );
 
       const box = document.getElementById("generatedLinksBox");
       box.innerHTML = `
@@ -883,6 +964,7 @@
             <div class="link-row">
               <div class="link-code" id="studentInviteCodeText">${studentExamUrl}</div>
               <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('studentInviteCodeText').textContent)">Copy Student Link</button>
+              <a href="${studentTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
             </div>
           </div>
           <div>
@@ -890,6 +972,7 @@
             <div class="link-row">
               <div class="link-code" id="teacherScopedCodeText">${teacherScopedUrl}</div>
               <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('teacherScopedCodeText').textContent)">Copy Teacher Link</button>
+              <a href="${teacherTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
             </div>
           </div>
         </div>
@@ -946,6 +1029,10 @@
 
         const studentExamUrl = getStudentExamUrl(schoolId);
         const teacherScopedUrl = getTeacherPortalUrl(schoolId);
+        const studentTgUrl = buildTelegramShareUrl(
+          studentExamUrl,
+          `🏫 ${cleanedName} — Student Exam Link: ${studentExamUrl}`
+        );
 
         const gateBox = document.getElementById("gateGeneratedSchoolBox");
         if (gateBox) {
@@ -956,7 +1043,10 @@
               <div>
                 <div style="font-size:0.72rem; color:#cbd5e1;">Student Exam Link (ለተማሪ):</div>
                 <div class="link-code" id="gateStudentLink">${studentExamUrl}</div>
-                <button type="button" class="btn-secondary" style="margin-top:4px;" onclick="navigator.clipboard.writeText(document.getElementById('gateStudentLink').textContent)">Copy Student Link</button>
+                <div class="link-row" style="margin-top:6px;">
+                  <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('gateStudentLink').textContent)">Copy Student Link</button>
+                  <a href="${studentTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
+                </div>
               </div>
               <div>
                 <div style="font-size:0.72rem; color:#cbd5e1;">Teacher Portal Link:</div>
@@ -1013,6 +1103,11 @@
       pinGate.style.display = "none";
       dashboardWrap.style.display = "flex";
       activeSchoolPill.textContent = `🏫 School: ${activeTenant.school_name}`;
+      const studentLink = getStudentExamUrl(activeTenant.school_id);
+      topbarTelegramShareBtn.href = buildTelegramShareUrl(
+        studentLink,
+        `🏫 ${activeTenant.school_name} — Exam Portal Link: ${studentLink}`
+      );
 
       loadSchoolFeeds();
       loadPublishedExams();
