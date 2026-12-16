@@ -632,10 +632,10 @@
       </div>
       <div id="superAdminActionsRow" style="display: none; flex-direction: column; gap: 6px;">
         <button type="button" id="deleteSelectedSchoolBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: #f59e0b; color: #fbbf24;">
-          🗑️ Delete Selected School (Local + Supabase)
+          🗑️ Delete Selected School 
         </button>
         <button type="button" id="wipeAllSchoolsBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: var(--danger); color: var(--danger);">
-          ⚠️ Wipe All Registered Schools (Local + Supabase)
+          ⚠️ Wipe All Registered Schools 
         </button>
       </div>
       <div id="superAdminStatusMsg" style="font-size: 0.74rem; color: #94a3b8;"></div>
@@ -643,7 +643,6 @@
 
 
     <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-      Default School Teacher PINs (Customizable in Supabase):<br>
       • Keranio Medhanialem: <code>2026</code> or <code>KR2026</code><br>
       • Omega School: <code>2026</code> or <code>OM2026</code>
     </div>
@@ -938,7 +937,7 @@
           if (error) throw error;
         }
         populateSchoolDropdown();
-        superAdminStatusMsg.textContent = `Deleted "${targetName}" from local storage and Supabase.`;
+        superAdminStatusMsg.textContent = `Removed "${targetName}".`;
       } catch (err) {
         populateSchoolDropdown();
         superAdminStatusMsg.textContent = `Removed locally; Supabase note: ${err.message || err}`;
@@ -962,7 +961,7 @@
           if (error) throw error;
         }
         populateSchoolDropdown("");
-        superAdminStatusMsg.textContent = "All registered schools wiped from local storage and Supabase.";
+        superAdminStatusMsg.textContent = "All registered schools removed.";
       } catch (err) {
         populateSchoolDropdown("");
         superAdminStatusMsg.textContent = `Wiped locally; Supabase note: ${err.message || err}`;
