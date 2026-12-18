@@ -1,14 +1,145 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=./teacher-admin-v5.html">
-  <script>
-    window.location.replace("./teacher-admin-v5.html" + window.location.search);
-  </script>
-  <title>ExamGuard Pro</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamGuard Pro — Portal</title>
+  <style>
+    :root {
+      --bg: #070d14;
+      --panel: rgba(15, 25, 40, 0.78);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.12), transparent 45%),
+        var(--bg);
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .lang-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    h1 { font-size: 26px; margin-bottom: 8px; }
+    p { color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 24px; }
+    .actions { display: grid; gap: 12px; }
+    a.btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-decoration: none;
+      padding: 16px 18px;
+      border-radius: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    a.btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    a.student { background: rgba(34, 197, 94, 0.14); color: #dcfce7; }
+    a.teacher { background: rgba(56, 189, 248, 0.14); color: #e0f2fe; }
+    .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+  </style>
 </head>
 <body>
-  <a href="./teacher-admin-v5.html">Open ExamGuard Pro</a>
+  <main class="card">
+    <div class="top">
+      <span class="badge">ExamGuard Pro</span>
+      <button id="langToggle" class="lang-btn" type="button">አማርኛ</button>
+    </div>
+    <h1 id="title">Choose Your Portal</h1>
+    <p id="desc">Select Student Exam Portal to take a proctored exam, or Teacher Control Room to manage schools, exams, and CCTV logs.</p>
+    <div class="actions">
+      <a class="btn student" href="./student-exam-v6.html">
+        <span>
+          <div id="stuLabel">Student Portal</div>
+          <div class="sub" id="stuSub">Take exam &amp; camera proctoring</div>
+        </span>
+        <span>&rarr;</span>
+      </a>
+      <a class="btn teacher" href="./teacher-admin-v5.html">
+        <span>
+          <div id="teaLabel">Teacher Portal</div>
+          <div class="sub" id="teaSub">Admin, PDF builder &amp; live CCTV</div>
+        </span>
+        <span>&rarr;</span>
+      </a>
+    </div>
+  </main>
+  <script>
+    const btn = document.getElementById("langToggle");
+    let am = false;
+    const copy = {
+      en: {
+        toggle: "አማርኛ",
+        title: "Choose Your Portal",
+        desc: "Select Student Exam Portal to take a proctored exam, or Teacher Control Room to manage schools, exams, and CCTV logs.",
+        stuLabel: "Student Portal",
+        stuSub: "Take exam & camera proctoring",
+        teaLabel: "Teacher Portal",
+        teaSub: "Admin, PDF builder & live CCTV"
+      },
+      am: {
+        toggle: "English",
+        title: "ፖርታልዎን ይምረጡ",
+        desc: "ፈተና ለመውሰድ የተማሪ ፖርታልን ይምረጡ፤ ትምህርት ቤት፣ ፈተና እና CCTV ለመቆጣጠር የአስተማሪ ፖርታልን ይጠቀሙ።",
+        stuLabel: "የተማሪ ፖርታል",
+        stuSub: "ፈተና መውሰድ እና የካሜራ ክትትል",
+        teaLabel: "የአስተማሪ ፖርታል",
+        teaSub: "አስተዳደር፣ PDF ፈተና ሰሪ እና CCTV"
+      }
+    };
+    btn.addEventListener("click", () => {
+      am = !am;
+      const t = am ? copy.am : copy.en;
+      document.documentElement.lang = am ? "am" : "en";
+      btn.textContent = t.toggle;
+      document.getElementById("title").textContent = t.title;
+      document.getElementById("desc").textContent = t.desc;
+      document.getElementById("stuLabel").textContent = t.stuLabel;
+      document.getElementById("stuSub").textContent = t.stuSub;
+      document.getElementById("teaLabel").textContent = t.teaLabel;
+      document.getElementById("teaSub").textContent = t.teaSub;
+    });
+  </script>
 </body>
 </html>
