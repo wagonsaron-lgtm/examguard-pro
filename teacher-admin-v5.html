@@ -571,14 +571,12 @@
   <div id="pinGate" class="pin-gate">
     <div class="gate-title">🛡️ Teacher Admin & CCTV Portal</div>
     <div id="detectedDomainNote" style="font-size: 0.84rem; color: #a0aec0; line-height: 1.45;">
-      Detecting school subdomain...
+      Select a registered school or enter a school code...
     </div>
 
     <div id="schoolSelectorGroup">
       <label style="font-size: 0.78rem; color: #94a3b8;">School Tenant (Existing Schools)</label>
       <select id="gateSchoolSelect" class="select-field" style="margin-top: 4px;">
-        <option value="keranio_school">🏫 Keranio Medhanialem</option>
-        <option value="omega_school">🏫 Omega School</option>
       </select>
     </div>
 
@@ -907,11 +905,11 @@
       } else if (host.includes("omega")) {
         gateSchoolSelect.value = "omega_school";
         gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `Domain Matched: <strong style="color:#00f2fe;">Omega School</strong>. Enter your Teacher PIN to open the control room.`;
+        detectedDomainNote.textContent = "Enter your Teacher PIN to open the control room.";
       } else if (host.includes("keranio")) {
         gateSchoolSelect.value = "keranio_school";
         gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `Domain Matched: <strong style="color:#00f2fe;">Keranio Medhanialem</strong>. Enter your Teacher PIN to open the control room.`;
+        detectedDomainNote.textContent = "Enter your Teacher PIN to open the control room.";
       } else {
         detectedDomainNote.innerHTML = `Select your School Tenant (or register a new school inside the portal) and enter your Teacher PIN.`;
       }
