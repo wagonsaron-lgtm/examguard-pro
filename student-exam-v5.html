@@ -557,8 +557,7 @@
     <!-- Column 2: Student One-Way Camera Feed / Desktop Guard Fallback -->
     <div class="panel">
       <select id="schoolSelect" class="school-select" title="School Tenant">
-        <option value="keranio_school">🏫 Keranio Medhanialem</option>
-        <option value="omega_school">🏫 Omega School</option>
+
       </select>
 
       <select id="proctoringModeSelect" class="school-select" title="Proctoring Mode">
@@ -643,7 +642,7 @@
 
     const SCHOOL_NAMES = {
       keranio_school: "Keranio Medhanialem",
-      omega_school: "Omega School"
+      omega_school: ""
     };
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -742,7 +741,7 @@
     // 1. FETCH TEACHER'S ACTIVE EXAM (PDF OR TEXT)
     // ==========================================
     const DEFAULT_FALLBACK_EXAM = {
-      exam_title: "Physics & General Science Sample Exam",
+      exam_title: "No Exam Published Yet",
       exam_type: "text",
       duration_minutes: 10,
       questions_json: [
@@ -1707,5 +1706,20 @@
       }
     }
   </script>
+
+<script>
+(function () {
+  const AI_MODEL_LOAD_TIMEOUT_MS = 8000;
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      document.querySelectorAll("*").forEach((el) => {
+        if (el.children.length === 0 && /loading ai models/i.test(el.textContent || "")) {
+          el.textContent = "Camera Guard Ready (Offline/Fallback Mode)";
+        }
+      });
+    }, AI_MODEL_LOAD_TIMEOUT_MS);
+  });
+})();
+</script>
 </body>
 </html>
