@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Teacher Admin & CCTV Control Room — Multi-School SaaS</title>
+  <title>Student Examination Portal — AI Proctoring & Locked PDF/MCQ</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
 
     :root {
       --bg-color: #070b14;
+      --bg-elevated: #0d1322;
       --card-bg: rgba(24, 36, 62, 0.54);
       --glass-border: rgba(148, 163, 184, 0.25);
+      --glass-highlight: rgba(56, 189, 248, 0.28);
       --accent: #22d3ee;
       --accent-2: #60a5fa;
       --accent-glow: rgba(34, 211, 238, 0.22);
@@ -26,6 +28,7 @@
 
     * {
       box-sizing: border-box;
+      user-select: none;
     }
 
     body {
@@ -42,1523 +45,1666 @@
       flex-direction: column;
       align-items: center;
       min-height: 100vh;
-      padding: 20px;
-      line-height: 1.6;
+      padding: 18px;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
 
-    code, .link-code {
+    body.lang-am {
+      font-family: var(--font-am), var(--font-en);
+      line-height: 1.72;
+      letter-spacing: 0;
+    }
+
+    body.lang-en {
+      font-family: var(--font-en), var(--font-am);
+    }
+
+    code, .link-code, .timer-badge {
       font-family: var(--font-mono);
-    }
-
-    .toast-stack {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 999;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: 390px;
-    }
-
-    .toast-card {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.94));
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-left: 4px solid var(--safe);
-      border-radius: 14px;
-      padding: 14px 16px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-      animation: slideIn 0.28s ease;
-    }
-
-    @keyframes slideIn {
-      from { transform: translateX(110%); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
-    }
-
-    .pin-gate {
-      max-width: 440px;
-      width: 100%;
-      margin-top: 48px;
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 20px;
-      padding: 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 15px;
-      backdrop-filter: blur(20px) saturate(140%);
-      -webkit-backdrop-filter: blur(20px) saturate(140%);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    .gate-title {
-      font-size: 1.28rem;
-      font-weight: 800;
-      background: linear-gradient(135deg, #f8fafc 0%, var(--accent) 55%, var(--accent-2) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .input-field, .select-field, .textarea-field {
-      background: rgba(7, 11, 20, 0.65);
-      border: 1px solid var(--glass-border);
-      color: var(--text-main);
-      padding: 10px 14px;
-      border-radius: 11px;
-      font-size: 0.92rem;
-      outline: none;
-      width: 100%;
-      font-family: inherit;
-      transition: all 0.2s ease;
-    }
-
-    .input-field:focus, .select-field:focus, .textarea-field:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
-    }
-
-    .select-field option {
-      background: #0f172a;
-      color: #f1f5f9;
-    }
-
-    .primary-btn {
-      padding: 12px 18px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-      color: #070b14;
-      font-weight: 800;
-      cursor: pointer;
-      font-size: 0.92rem;
-      font-family: inherit;
-      width: 100%;
-      box-shadow: 0 6px 24px rgba(34, 211, 238, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      transition: all 0.2s ease;
-    }
-
-    .primary-btn:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--glass-border);
-      color: var(--text-main);
-      padding: 8px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.82rem;
-      font-family: inherit;
-      transition: all 0.2s ease;
-    }
-
-    .btn-secondary:hover {
-      border-color: rgba(34, 211, 238, 0.45);
-      background: rgba(34, 211, 238, 0.09);
-      box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
-    }
-
-    .dashboard-wrap {
-      display: none;
-      max-width: 1400px;
-      width: 100%;
-      flex-direction: column;
-      gap: 16px;
     }
 
     .topbar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      background: var(--card-bg);
-      padding: 16px 22px;
+      max-width: 1440px;
+      width: 100%;
+      margin-bottom: 14px;
+      padding: 14px 20px;
       border-radius: 18px;
+      background: var(--card-bg);
       border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      margin: 0;
+      background: linear-gradient(135deg, #f8fafc 0%, var(--accent) 55%, var(--accent-2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .school-badge {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--accent);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.12);
+    }
+
+    .db-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--warning);
+      transition: all 0.25s ease;
+    }
+
+    .db-pill.connected {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--safe);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.14);
+    }
+
+    .db-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(245, 158, 11, 0.3);
+      border-top-color: var(--warning);
+      border-radius: 50%;
+      animation: dbSpin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .db-pill.connected .db-spinner {
+      display: none;
+    }
+
+    @keyframes dbSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .lang-toggle {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .lang-toggle:hover {
+      border-color: var(--accent);
+      background: rgba(34, 211, 238, 0.1);
+      box-shadow: 0 0 18px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    .exam-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1.1fr 0.9fr;
+      gap: 16px;
+      max-width: 1440px;
+      width: 100%;
+    }
+
+    @media (max-width: 1150px) {
+      .exam-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border-radius: 18px;
+      padding: 18px;
+      border: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
       backdrop-filter: blur(18px) saturate(140%);
       -webkit-backdrop-filter: blur(18px) saturate(140%);
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
-    .school-pill {
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
-      font-weight: 700;
-      font-size: 0.82rem;
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.14);
-    }
-
-    .nav-tabs {
+    .quiz-header {
       display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--glass-border);
+      padding-bottom: 12px;
       gap: 10px;
-      background: var(--card-bg);
-      padding: 8px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-      flex-wrap: wrap;
     }
 
-    .tab-btn {
-      flex: 1;
-      min-width: 220px;
-      padding: 11px 16px;
-      border: 1px solid transparent;
-      border-radius: 12px;
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 700;
-      font-size: 0.92rem;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .tab-btn:hover {
-      color: var(--text-main);
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(96, 165, 250, 0.1));
-      border-color: rgba(34, 211, 238, 0.45);
+    .timer-badge {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(96, 165, 250, 0.12));
+      border: 1px solid rgba(34, 211, 238, 0.45);
       color: var(--accent);
+      padding: 7px 15px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       box-shadow: 0 0 20px rgba(34, 211, 238, 0.14);
     }
 
-    .controls-bar {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card-bg);
-      padding: 14px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-    }
-
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-    }
-
-    .stat-card {
-      background: var(--card-bg);
-      padding: 16px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    }
-
-    .stat-label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .stat-val {
-      font-size: 1.6rem;
-      font-weight: 800;
-      color: var(--accent);
-      margin-top: 4px;
-    }
-
-    .completed-section {
-      background: var(--card-bg);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 16px;
-      padding: 16px 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .completed-list {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-
-    .completed-chip {
-      min-width: 265px;
-      background: rgba(16, 185, 129, 0.09);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 12px;
-      padding: 11px 13px;
-      font-size: 0.82rem;
-    }
-
-    .cctv-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 14px;
-    }
-
-    .cctv-card {
-      background: var(--card-bg);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      border-radius: 16px;
-      overflow: hidden;
-      backdrop-filter: blur(16px);
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-
-    .cctv-card:hover {
-      transform: translateY(-2px);
-    }
-
-    .cctv-card.normal-feed {
-      border-color: var(--glass-border);
-    }
-
-    .cctv-card.completed-feed {
-      border: 1.5px solid rgba(16, 185, 129, 0.6);
-      box-shadow: 0 0 24px rgba(16, 185, 129, 0.12);
-    }
-
-    .cctv-card img {
-      width: 100%;
-      height: 165px;
-      object-fit: cover;
-      background: #05080f;
-    }
-
-    .cctv-body {
-      padding: 12px 14px;
-      font-size: 0.82rem;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .risk-tag {
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.72rem;
-      background: rgba(244, 63, 94, 0.16);
+    .timer-badge.urgent {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--danger);
       color: #fda4af;
+      animation: urgentPulse 1.1s ease-in-out infinite;
     }
 
-    .risk-tag.safe {
-      background: rgba(34, 211, 238, 0.14);
-      color: var(--accent);
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: 0 0 18px 2px rgba(244, 63, 94, 0.45); }
     }
 
-    .risk-tag.done {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-    }
-
-    .builder-grid {
-      display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 16px;
-    }
-
-    @media (max-width: 980px) {
-      .builder-grid { grid-template-columns: 1fr; }
-    }
-
-    .panel-box {
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      padding: 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .mode-switch {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .mode-card {
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--glass-border);
-      background: rgba(7, 11, 20, 0.5);
-      cursor: pointer;
+    .quiz-lock-overlay {
+      background: rgba(7, 11, 20, 0.65);
+      border: 1px dashed rgba(34, 211, 238, 0.35);
+      border-radius: 14px;
+      padding: 32px 20px;
       text-align: center;
-      font-weight: 700;
-      font-size: 0.88rem;
-      transition: all 0.2s ease;
+      color: var(--text-muted);
+      font-size: 0.92rem;
     }
 
-    .mode-card:hover {
-      border-color: rgba(34, 211, 238, 0.35);
-    }
-
-    .mode-card.selected {
-      border-color: rgba(34, 211, 238, 0.55);
-      background: rgba(34, 211, 238, 0.12);
-      color: var(--accent);
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.14);
-    }
-
-    .answer-grid {
+    .pdf-exam-split {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-      gap: 8px;
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 10px;
+      grid-template-columns: 1.55fr 0.85fr;
+      gap: 12px;
+      height: 500px;
+    }
+
+    @media (max-width: 780px) {
+      .pdf-exam-split { grid-template-columns: 1fr; height: auto; }
+    }
+
+    .pdf-viewer-frame {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      background: #0f172a;
+    }
+
+    .bubble-sheet-box {
       background: rgba(7, 11, 20, 0.55);
       border: 1px solid var(--glass-border);
       border-radius: 12px;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
-    .ans-item {
+    .bubble-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.05);
       padding: 7px 10px;
-      border-radius: 9px;
+      border-radius: 10px;
       font-size: 0.82rem;
     }
 
-    .ans-item select {
-      background: #0b1120;
-      color: var(--accent);
-      border: 1px solid rgba(34, 211, 238, 0.38);
-      border-radius: 7px;
-      padding: 3px 6px;
-      font-weight: 700;
-      font-family: inherit;
-    }
-
-    .text-q-card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      padding: 14px;
+    .bubble-btns {
       display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-bottom: 10px;
+      gap: 5px;
     }
 
-    .published-exam-item {
-      background: rgba(34, 211, 238, 0.06);
+    .bubble-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 0.78rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .bubble-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .bubble-btn.chosen {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #070b14;
+      border-color: transparent;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .question-card {
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--glass-border);
       border-radius: 14px;
       padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      margin-bottom: 10px;
+      transition: border-color 0.2s ease;
     }
 
-    .school-gen-box {
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      padding: 16px 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .question-card:hover {
+      border-color: rgba(34, 211, 238, 0.3);
     }
 
-    .invite-result-card {
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.82rem;
+    .question-title {
+      font-weight: 700;
+      font-size: 0.94rem;
+      margin-bottom: 9px;
+      color: var(--text-main);
     }
 
-    .link-row {
+    .option-label {
       display: flex;
-      gap: 8px;
       align-items: center;
-      flex-wrap: wrap;
+      gap: 9px;
+      padding: 8px 12px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      background: rgba(7, 11, 20, 0.45);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: all 0.18s ease;
     }
 
-    .link-code {
-      flex: 1;
-      min-width: 220px;
-      background: rgba(7, 11, 20, 0.72);
-      border: 1px solid var(--glass-border);
-      padding: 8px 11px;
-      border-radius: 9px;
-      color: var(--accent);
+    .option-label:hover {
+      background: rgba(34, 211, 238, 0.08);
+      border-color: rgba(34, 211, 238, 0.28);
+    }
+
+    .quiz-scroll {
+      max-height: 490px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .video-container {
+      position: relative;
+      background: #05080f;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.1);
+      aspect-ratio: 4/3;
+    }
+
+    video, canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .status-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-weight: 700;
       font-size: 0.78rem;
-      word-break: break-all;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+
+    .fallback-banner {
+      margin-top: 8px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      font-size: 0.75rem;
+      display: none;
+    }
+
+    .student-input, .school-select {
+      background: rgba(7, 11, 20, 0.65);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      padding: 10px 13px;
+      border-radius: 11px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      user-select: text;
+      width: 100%;
+      transition: all 0.2s ease;
+    }
+
+    .student-input:focus, .school-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
+    }
+
+    .school-select option {
+      background: #0f172a;
+      color: #f1f5f9;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+
+    .metric-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .metric-value {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--safe);
+      border-radius: 999px;
+      transition: width 0.2s ease, background-color 0.25s ease;
+    }
+
+    .log-box {
+      background: rgba(7, 11, 20, 0.65);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.76rem;
+      height: 112px;
+      overflow-y: auto;
+      border: 1px solid var(--glass-border);
+    }
+
+    .log-item {
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: #fda4af;
+    }
+
+    button.primary-btn {
+      padding: 12px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      color: #070b14;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      font-size: 0.92rem;
+      width: 100%;
+      box-shadow: 0 6px 24px rgba(34, 211, 238, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: all 0.2s ease;
+    }
+
+    button.primary-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    button.primary-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      box-shadow: none;
     }
   </style>
 </head>
 <body>
 
-  <div id="toastStack" class="toast-stack"></div>
-
-  <!-- =========================================================
-       DOMAIN-AWARE SHORT TEACHER PIN GATE (4-6 CHARS)
-       ========================================================= -->
-  <div id="pinGate" class="pin-gate">
-    <div class="gate-title">🛡️ Teacher Admin & CCTV Portal</div>
-    <div id="detectedDomainNote" style="font-size: 0.84rem; color: #a0aec0; line-height: 1.45;">
-      Detecting school subdomain...
-    </div>
-
-    <div id="schoolSelectorGroup">
-      <label style="font-size: 0.78rem; color: #94a3b8;">School Tenant (Existing Schools)</label>
-      <select id="gateSchoolSelect" class="select-field" style="margin-top: 4px;">
-        <option value="keranio_school">🏫 Keranio Medhanialem</option>
-        <option value="omega_school">🏫 Omega School</option>
-      </select>
-    </div>
-
-    <div>
-      <label style="font-size: 0.78rem; color: #94a3b8;">Teacher Access PIN / School Code</label>
-      <input type="password" id="teacherPinInput" maxlength="20" class="input-field" style="margin-top: 4px; letter-spacing: 2px; font-weight: bold;" placeholder="e.g. 2026 or KR2026">
-    </div>
-
-    <div id="pinError" style="color: var(--danger); font-size: 0.8rem; display: none;">
-      Incorrect Teacher PIN for this school.
-    </div>
-
-    <button id="unlockPortalBtn" class="primary-btn">Enter Teacher Control Room</button>
-
-    <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="font-size: 0.8rem; font-weight: bold; color: var(--accent);">
-        ➕ አዲስ ትምህርት ቤት መመዝገብ & ሊንክ ማውጣት (New School)
-      </div>
-      <div style="font-size: 0.74rem; color: #94a3b8;">
-        ከከራንዮ እና ከኦሜጋ ውጪ አዲስ ትምህርት ቤት (ለምሳሌ <strong>Addis Swa</strong>) ስሙን አስገብተው ወዲያውኑ ኮድ እና የመጋበዣ ሊንክ ያውጡ።
-      </div>
-      <input type="text" id="gateNewSchoolName" class="input-field" placeholder="አዲስ ትምህርት ቤት ስም (e.g. Addis Swa)">
-      <button type="button" id="gateCreateSchoolBtn" class="btn-secondary" style="width:100%; border-color: var(--safe); color: var(--safe);">
-        ✨ Create School & Auto-Generate Invite Link
-      </button>
-      <div id="gateGeneratedSchoolBox"></div>
-    </div>
-
-    <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-      Default School Teacher PINs (Customizable in Supabase):<br>
-      • Keranio Medhanialem: <code>2026</code> or <code>KR2026</code><br>
-      • Omega School: <code>2026</code> or <code>OM2026</code>
+  <div class="topbar">
+    <h1 id="appTitle">STUDENT EXAMINATION PORTAL — AI PROCTORING</h1>
+    <div class="top-actions">
+      <span id="schoolHeaderBadge" class="school-badge">🏫 School: Keranio Medhanialem</span>
+      <span id="dbBadge" class="db-pill"><span class="db-spinner" aria-hidden="true"></span><span>Connecting...</span></span>
+      <button id="langBtn" class="lang-toggle">🌐 አማርኛ / English</button>
     </div>
   </div>
 
-  <!-- =========================================================
-       MAIN TEACHER CONTROL ROOM (2 TABS IN 1 PORTAL)
-       ========================================================= -->
-  <div id="dashboardWrap" class="dashboard-wrap">
-    <div class="topbar">
-      <div>
-        <div style="font-size: 1.15rem; font-weight: bold; color: var(--accent);">
-          🎓 TEACHER EXAM & CCTV CONTROL ROOM
-        </div>
-        <div style="font-size: 0.78rem; color: #94a3b8;">
-          Publish PDF / Text Exams & Monitor Live Student CCTV Feeds in One Place
-        </div>
-      </div>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <span id="activeSchoolPill" class="school-pill">🏫 School: —</span>
-        <button id="copyStudentLinkBtn" class="btn-secondary">🔗 Copy Student Exam Link</button>
-        <button id="logoutBtn" class="btn-secondary" style="border-color: var(--danger); color: #ff8a80;">Lock Portal</button>
-      </div>
-    </div>
-
-    <!-- DYNAMIC SCHOOL & INVITE LINK GENERATOR -->
-    <div class="school-gen-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+  <div class="exam-grid">
+    <!-- Column 1: Dynamic Exam Paper (Locked PDF + A/B/C/D Buttons OR Text MCQs) -->
+    <div class="panel">
+      <div class="quiz-header">
         <div>
-          <strong style="color:var(--accent); font-size:0.95rem;">🏫 Add New School & Auto-Generate Invite Link</strong>
-          <div style="font-size:0.76rem; color:#94a3b8;">
-            Enter a new school name (e.g. <strong>Addis Swa</strong>) — the system auto-creates its tenant ID, PIN/invite code, and dedicated student/teacher links.
-          </div>
+          <div style="font-weight: bold; font-size: 1rem; color: #fff;" id="quizTitle">📝 Loading School Exam...</div>
+          <div style="font-size: 0.75rem; color: #a0aec0;" id="quizSubtitle">Submit anytime when finished — teacher gets notified immediately</div>
         </div>
-        <button id="toggleNewSchoolBtn" class="btn-secondary">+ Register New School</button>
+        <div id="examTimerDisplay" class="timer-badge">10:00</div>
       </div>
 
-      <div id="newSchoolFormPanel" style="display:none; flex-direction:column; gap:10px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
-        <div style="display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; align-items:end;">
-          <div>
-            <label style="font-size:0.76rem; color:#94a3b8;">School Name</label>
-            <input type="text" id="newSchoolNameInput" class="input-field" style="margin-top:4px;" placeholder="e.g. Addis Swa">
-          </div>
-          <div>
-            <label style="font-size:0.76rem; color:#94a3b8;">Custom Short Code (Optional)</label>
-            <input type="text" id="newSchoolCodeInput" class="input-field" style="margin-top:4px;" placeholder="Auto (e.g. AS2026)">
-          </div>
-          <button id="createSchoolLinkBtn" class="primary-btn" style="width:auto; padding:10px 18px;">Generate Link</button>
-        </div>
-        <div id="generatedLinksBox"></div>
-      </div>
-    </div>
-
-    <!-- 2-TAB SWITCHER -->
-    <div class="nav-tabs">
-      <button id="tabCCTVBtn" class="tab-btn active">📹 1. Live Student CCTV & Results Monitor</button>
-      <button id="tabExamBtn" class="tab-btn">📝 2. Exam Builder & PDF Uploader (ፈተና መውጫ)</button>
-    </div>
-
-    <!-- =========================================================
-         TAB 1: LIVE CCTV & COMPLETION NOTIFICATIONS
-         ========================================================= -->
-    <div id="cctvTabSection" style="display: flex; flex-direction: column; gap: 16px;">
-      <div class="controls-bar">
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-          <input type="text" id="searchInput" class="input-field" style="width: 240px;" placeholder="🔍 Search student name...">
-          <select id="filterModeSelect" class="select-field" style="width: auto;">
-            <option value="all">All Feeds (CCTV + Completed + Violations)</option>
-            <option value="completed">✅ Completed Exams Only</option>
-            <option value="violations">⚠️ Violations Only (>=70% Risk)</option>
-            <option value="critical">🚨 Critical Only (>=85% Risk)</option>
-          </select>
-          <button id="refreshBtn" class="btn-secondary">🔄 Refresh</button>
-        </div>
-        <div style="font-size: 0.8rem; color: var(--safe); font-weight: bold;">
-          ● Tenant Isolation Active (Only your school's students shown)
+      <div id="quizLockedState" class="quiz-lock-overlay">
+        <div style="font-size: 1.8rem; margin-bottom: 8px;">🔒</div>
+        <div id="quizLockText">
+          Enter your Full Name / Student ID and click <strong>"Start Exam & Camera Monitor"</strong> to unlock your school's exam paper.
         </div>
       </div>
 
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-label">Exams Completed & Submitted</div>
-          <div id="statCompleted" class="stat-val" style="color: var(--safe);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Violation Alerts (>=70% Risk)</div>
-          <div id="statViolations" class="stat-val" style="color: var(--danger);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Active Students Monitored</div>
-          <div id="statStudents" class="stat-val" style="color: var(--warning);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Captured Frames</div>
-          <div id="statTotal" class="stat-val">0</div>
-        </div>
+      <div id="quizActiveArea" style="display: none;">
+        <!-- Rendered dynamically: either Locked PDF + A/B/C/D Bubble Sheet OR Text MCQs -->
+        <div id="dynamicExamWorkspace"></div>
+
+        <button id="submitExamBtn" class="primary-btn" style="margin-top: 10px; background: linear-gradient(90deg, #00e676, #00b0ff); font-size: 0.95rem;">
+          ✅ ጨርሻለሁ / Finish & Submit Exam Now
+        </button>
       </div>
 
-      <div class="completed-section">
-        <div style="font-weight: bold; font-size: 0.9rem; color: var(--safe);">
-          ✅ Live Exam Completion Notifications (ጨርሰው ያስረከቡ ተማሪዎች)
+      <div id="quizResultBox" style="display: none; background: rgba(0, 230, 118, 0.14); border: 1px solid var(--safe); padding: 18px; border-radius: 14px; text-align: center;">
+        <div style="font-size: 2rem; margin-bottom: 6px;">🎉</div>
+        <div style="font-weight: bold; font-size: 1.1rem; color: var(--safe);" id="resultTitle">Exam Submitted & Sent to Teacher!</div>
+        <div id="resultScoreText" style="font-size: 0.92rem; margin-top: 8px; color: #fff; line-height: 1.5;"></div>
+        <div id="resultExitNote" style="font-size: 0.82rem; margin-top: 10px; color: #a7f3d0;">
+          🔒 Camera & Mic monitoring has stopped. Your teacher has been notified immediately. You may safely close this window now.
         </div>
-        <div id="completedList" class="completed-list">
-          <div style="font-size: 0.8rem; color: #94a3b8;">No student has submitted their exam yet...</div>
-        </div>
-      </div>
-
-      <div id="cctvGrid" class="cctv-grid">
-        <div style="color: #94a3b8;">Loading school student feeds...</div>
       </div>
     </div>
 
-    <!-- =========================================================
-         TAB 2: EXAM BUILDER & LOCKED PDF UPLOADER
-         ========================================================= -->
-    <div id="examTabSection" style="display: none;">
-      <div class="builder-grid">
-        <!-- Left: Create / Upload Exam -->
-        <div class="panel-box">
-          <div style="font-weight: bold; font-size: 1.05rem; color: var(--accent);">
-            📤 Publish New Exam to Students
-          </div>
+    <!-- Column 2: Student One-Way Camera Feed / Desktop Guard Fallback -->
+    <div class="panel">
+      <select id="schoolSelect" class="school-select" title="School Tenant">
+        <option value="keranio_school">🏫 Keranio Medhanialem</option>
+        <option value="omega_school">🏫 Omega School</option>
+      </select>
 
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
-            <div>
-              <label style="font-size: 0.78rem; color: #94a3b8;">Exam Title / Subject</label>
-              <input type="text" id="examTitleInput" class="input-field" style="margin-top: 4px;" placeholder="e.g. Grade 12 Physics Mid-Exam">
-            </div>
-            <div>
-              <label style="font-size: 0.78rem; color: #94a3b8;">Duration (Minutes)</label>
-              <input type="number" id="examDurationInput" class="input-field" style="margin-top: 4px;" value="10" min="1" max="180">
-            </div>
-          </div>
+      <select id="proctoringModeSelect" class="school-select" title="Proctoring Mode">
+        <option value="desktop-guard">🖥️ Desktop Guard (No Cam/Mic Fallback + Session Guard)</option>
+        <option value="strict-av">🎥 Strict Cam & Mic Proctoring (Required)</option>
+      </select>
 
-          <div class="mode-switch">
-            <div id="modePdfBtn" class="mode-card selected">📄 Upload Locked PDF + A/B/C/D Sheet</div>
-            <div id="modeTextBtn" class="mode-card">✍️ Type / Paste Questions Directly</div>
-          </div>
+      <input type="text" id="studentNameInput" class="student-input" placeholder="Student Full Name / ID (e.g., Abrish - Sec 12-4)" value="Student #01">
 
-          <!-- PDF MODE -->
-          <div id="pdfBuilderArea" style="display: flex; flex-direction: column; gap: 12px;">
-            <div style="background: rgba(0, 242, 254, 0.06); border: 1px dashed rgba(0, 242, 254, 0.4); padding: 14px; border-radius: 12px;">
-              <label style="font-weight: bold; font-size: 0.85rem; color: #e2e8f0; display: block; margin-bottom: 6px;">
-                1. Select Exam PDF File (Read-Only / Non-Editable on Student Side):
-              </label>
-              <input type="file" id="pdfFileInput" accept="application/pdf" style="color: #cbd5e1; font-size: 0.85rem;">
-              <div id="pdfFileStatus" style="font-size: 0.76rem; color: #94a3b8; margin-top: 6px;">
-                Students will view this locked PDF alongside A, B, C, D answer buttons.
-              </div>
-            </div>
+      <button id="startBtn" class="primary-btn" disabled>Start Exam & Monitor (Full-Screen)</button>
 
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-              <label style="font-size: 0.84rem; color: #e2e8f0; font-weight: bold;">
-                2. Number of Questions & Answer Key (A/B/C/D):
-              </label>
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 0.78rem; color: #94a3b8;">Total Qs:</span>
-                <input type="number" id="pdfQuestionCount" class="input-field" style="width: 75px; padding: 6px 8px;" value="10" min="1" max="100">
-              </div>
-            </div>
+      <div class="video-container">
+        <div id="statusBadge" class="status-badge">Loading AI Models...</div>
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="output_canvas"></canvas>
+      </div>
 
-            <div id="pdfAnswerKeyGrid" class="answer-grid"></div>
-          </div>
+      <div id="fallbackBanner" class="fallback-banner"></div>
 
-          <!-- TEXT / PASTE MCQ MODE -->
-          <div id="textBuilderArea" style="display: none; flex-direction: column; gap: 10px;">
-            <div id="textQuestionsContainer" style="max-height: 360px; overflow-y: auto; padding-right: 4px;"></div>
-            <button type="button" id="addTextQuestionBtn" class="btn-secondary" style="width: 100%; border-style: dashed;">
-              + Add Another Question
-            </button>
-          </div>
+      <div id="monitorFooterNote" style="font-size: 0.75rem; color: #94a3b8; text-align: center;">
+        🔒 Read-Only Locked Exam + Desktop Session Guard / One-Way CCTV Active.
+      </div>
+    </div>
 
-          <button type="button" id="publishExamBtn" class="primary-btn" style="background: linear-gradient(90deg, #00e676, #00b0ff); margin-top: 4px;">
-            🚀 Publish Exam Live to Students Now
-          </button>
-        </div>
+    <!-- Column 3: Real-Time Telemetry & Read-Only Alert Logs -->
+    <div class="panel">
+      <div class="metric-box">
+        <div id="lblRisk" class="metric-label">Suspicion Risk Score</div>
+        <div id="riskText" class="metric-value">0% - Normal</div>
+        <div class="progress-bar"><div id="riskFill" class="progress-fill"></div></div>
+      </div>
 
-        <!-- Right: Active & Published Exams for this School -->
-        <div class="panel-box">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="font-weight: bold; font-size: 1.05rem; color: var(--safe);">
-              📚 Published Exams (School Archive)
-            </div>
-            <button type="button" id="refreshExamsBtn" class="btn-secondary">🔄</button>
-          </div>
-          <div style="font-size: 0.8rem; color: #94a3b8;">
-            The <strong>Active</strong> exam automatically loads on your school's Student Exam Portal.
-          </div>
-          <div id="publishedExamsList" style="display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto;">
-            <div style="color: #94a3b8; font-size: 0.84rem;">Loading published exams...</div>
-          </div>
-        </div>
+      <div class="metric-box">
+        <div id="lblBrowser" class="metric-label">Browser & Screen Security</div>
+        <div id="browserStatus" class="metric-value">Ready</div>
+      </div>
+
+      <div class="metric-box">
+        <div id="lblAudio" class="metric-label">Mic & Whisper Detection</div>
+        <div id="audioStatus" class="metric-value">Quiet</div>
+        <div class="progress-bar"><div id="audioFill" class="progress-fill" style="background: #00f2fe;"></div></div>
+      </div>
+
+      <div class="metric-box">
+        <div id="lblFace" class="metric-label">Head & Eye Iris Gaze</div>
+        <div id="faceStatus" class="metric-value">Focused</div>
+      </div>
+
+      <div class="metric-box">
+        <div id="lblHand" class="metric-label">Hand Movement Tracking</div>
+        <div id="handStatus" class="metric-value">Normal</div>
+      </div>
+
+      <div class="metric-box">
+        <div id="lblObject" class="metric-label">Prohibited Objects</div>
+        <div id="objectStatus" class="metric-value">Clear</div>
+      </div>
+
+      <div id="lblLogs" class="metric-label">Session Warning Logs (Read-Only)</div>
+      <div id="logBox" class="log-box">
+        <div style="color: #718096;">No suspicious activity logged...</div>
       </div>
     </div>
   </div>
 
   <script type="module">
+    import {
+      FaceLandmarker,
+      HandLandmarker,
+      ObjectDetector,
+      FilesetResolver,
+      DrawingUtils
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3";
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
+    // ==========================================
+    // 0. SUPABASE & SUBDOMAIN TENANT LOCK
+    // ==========================================
     const SUPABASE_URL = "https://lsgrggezwkqhlthvfldd.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_E7NfqKCWaf3FvSvqvYQoQg_5z5B57by";
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-    const LOCAL_EXAMS_KEY = "examguard_local_exams_v1";
-
-    function readLocalExams() {
-      try {
-        return JSON.parse(localStorage.getItem(LOCAL_EXAMS_KEY)) || [];
-      } catch {
-        return [];
-      }
-    }
-
-    function saveLocalExam(examObj) {
-      const all = readLocalExams().map(item =>
-        item.school_id === examObj.school_id ? { ...item, is_active: false } : item
-      );
-      all.unshift({ ...examObj, is_active: true, created_at: new Date().toISOString() });
-      localStorage.setItem(LOCAL_EXAMS_KEY, JSON.stringify(all.slice(0, 40)));
-    }
-
-    const DEFAULT_SCHOOLS = {
-      keranio_school: { school_id: "keranio_school", school_name: "Keranio Medhanialem", invite_code: "KR2026", pins: ["2026", "KR2026", "KERANIO-INVITE-2026"] },
-      omega_school: { school_id: "omega_school", school_name: "Omega School", invite_code: "OM2026", pins: ["2026", "OM2026", "OMEGA-INVITE-2026"] }
+    const SCHOOL_NAMES = {
+      keranio_school: "Keranio Medhanialem",
+      omega_school: "Omega School"
     };
 
-    let SCHOOLS = { ...DEFAULT_SCHOOLS };
-    let activeTenant = null;
-    let schoolRecords = [];
-
-    const pinGate = document.getElementById("pinGate");
-    const dashboardWrap = document.getElementById("dashboardWrap");
-    const detectedDomainNote = document.getElementById("detectedDomainNote");
-    const gateSchoolSelect = document.getElementById("gateSchoolSelect");
-    const teacherPinInput = document.getElementById("teacherPinInput");
-    const pinError = document.getElementById("pinError");
-    const unlockPortalBtn = document.getElementById("unlockPortalBtn");
-    const activeSchoolPill = document.getElementById("activeSchoolPill");
-
-    const host = window.location.hostname.toLowerCase();
     const urlParams = new URLSearchParams(window.location.search);
     const paramSchool = urlParams.get("school");
+    const paramInvite = urlParams.get("invite");
+    const paramProctorMode = urlParams.get("proctor");
+    const host = window.location.hostname.toLowerCase();
 
-    function populateSchoolDropdown(selectedId = null) {
-      const currentVal = selectedId || gateSchoolSelect.value || "keranio_school";
-      gateSchoolSelect.innerHTML = Object.values(SCHOOLS).map(s =>
-        `<option value="${s.school_id}">🏫 ${s.school_name}</option>`
-      ).join("");
-      if (SCHOOLS[currentVal]) {
-        gateSchoolSelect.value = currentVal;
-      }
+    const schoolSelect = document.getElementById("schoolSelect");
+    const proctoringModeSelect = document.getElementById("proctoringModeSelect");
+    const fallbackBanner = document.getElementById("fallbackBanner");
+    const schoolHeaderBadge = document.getElementById("schoolHeaderBadge");
+
+    if (paramProctorMode === "strict-av" || paramProctorMode === "desktop-guard") {
+      proctoringModeSelect.value = paramProctorMode;
     }
 
-    async function loadSchoolsFromSupabase() {
-      try {
+    let desktopFallbackActive = false;
+    let desktopHeartbeatInterval = null;
+
+    function showFallbackNotice(message) {
+      if (!fallbackBanner) return;
+      fallbackBanner.textContent = message;
+      fallbackBanner.style.display = "block";
+    }
+
+    function ensureSchoolOption(code, label = null) {
+      if (!code) return;
+      const displayLabel = label || SCHOOL_NAMES[code] || code.replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      SCHOOL_NAMES[code] = displayLabel;
+      let opt = Array.from(schoolSelect.options).find(o => o.value === code);
+      if (!opt) {
+        opt = document.createElement("option");
+        opt.value = code;
+        schoolSelect.appendChild(opt);
+      }
+      opt.textContent = `🏫 ${displayLabel}`;
+    }
+
+    const paramSchoolName = urlParams.get("school_name") || urlParams.get("name");
+
+    async function resolveSchoolContext() {
+      if (paramSchool) {
         const { data } = await supabase
           .from("school_invites")
-          .select("school_id, school_name, invite_code, is_active")
-          .eq("is_active", true);
+          .select("school_id, school_name, invite_code")
+          .eq("school_id", paramSchool)
+          .eq("is_active", true)
+          .maybeSingle();
 
-        SCHOOLS = { ...DEFAULT_SCHOOLS };
-        if (Array.isArray(data)) {
-          for (const row of data) {
-            const existing = SCHOOLS[row.school_id];
-            SCHOOLS[row.school_id] = {
-              school_id: row.school_id,
-              school_name: row.school_name,
-              invite_code: row.invite_code,
-              pins: Array.from(new Set([...(existing?.pins || []), row.invite_code, "2026"]))
-            };
-          }
+        ensureSchoolOption(paramSchool, data?.school_name || paramSchoolName || null);
+        schoolSelect.value = paramSchool;
+        schoolSelect.disabled = true;
+      } else if (paramInvite) {
+        const { data } = await supabase
+          .from("school_invites")
+          .select("school_id, school_name, invite_code")
+          .eq("invite_code", paramInvite)
+          .eq("is_active", true)
+          .maybeSingle();
+
+        if (data?.school_id) {
+          ensureSchoolOption(data.school_id, data.school_name);
+          schoolSelect.value = data.school_id;
+          schoolSelect.disabled = true;
         }
-      } catch (_) {}
-      populateSchoolDropdown(paramSchool || null);
-      applyDomainOrQueryLock();
-    }
-
-    function applyDomainOrQueryLock() {
-      if (paramSchool && SCHOOLS[paramSchool]) {
-        gateSchoolSelect.value = paramSchool;
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `School Link Active: <strong style="color:#00f2fe;">${SCHOOLS[paramSchool].school_name}</strong>. Enter your Teacher PIN.`;
-      } else if (paramSchool) {
-        const readable = paramSchool.replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-        SCHOOLS[paramSchool] = { school_id: paramSchool, school_name: readable, invite_code: "2026", pins: ["2026"] };
-        populateSchoolDropdown(paramSchool);
-        gateSchoolSelect.value = paramSchool;
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `School Link Active: <strong style="color:#00f2fe;">${readable}</strong>. Enter your Teacher PIN.`;
       } else if (host.includes("omega")) {
-        gateSchoolSelect.value = "omega_school";
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `Domain Matched: <strong style="color:#00f2fe;">Omega School</strong>. Enter your Teacher PIN to open the control room.`;
+        schoolSelect.value = "omega_school";
+        schoolSelect.disabled = true;
       } else if (host.includes("keranio")) {
-        gateSchoolSelect.value = "keranio_school";
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `Domain Matched: <strong style="color:#00f2fe;">Keranio Medhanialem</strong>. Enter your Teacher PIN to open the control room.`;
+        schoolSelect.value = "keranio_school";
+        schoolSelect.disabled = true;
       } else {
-        detectedDomainNote.innerHTML = `Select your School Tenant (or register a new school inside the portal) and enter your Teacher PIN.`;
+        const { data: allSchools } = await supabase
+          .from("school_invites")
+          .select("school_id, school_name")
+          .eq("is_active", true);
+        if (Array.isArray(allSchools)) {
+          allSchools.forEach(s => ensureSchoolOption(s.school_id, s.school_name));
+        }
       }
+      updateSchoolBadge();
     }
 
-    loadSchoolsFromSupabase();
-
-    function slugifySchoolId(name) {
-      const cleaned = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-      return cleaned || ("school_" + Date.now().toString().slice(-4));
+    function updateSchoolBadge() {
+      const code = schoolSelect.value;
+      schoolHeaderBadge.textContent = `🏫 School: ${SCHOOL_NAMES[code] || code}`;
     }
-
-    function generateInviteCode(name) {
-      const prefix = (name.replace(/[^a-zA-Z]/g, "").slice(0, 2) || "SC").toUpperCase();
-      const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-      return `${prefix}2026-${rand}`;
-    }
-
-    function getStudentExamUrl(schoolId) {
-      const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf("/"));
-      return `${baseDir}/student-exam-v5.html?school=${encodeURIComponent(schoolId)}`;
-    }
-
-    function getTeacherPortalUrl(schoolId) {
-      const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf("/"));
-      return `${baseDir}/teacher-admin-v5.html?school=${encodeURIComponent(schoolId)}`;
-    }
-
-    function renderGeneratedLinks(schoolId, schoolName, inviteCode) {
-      const studentExamUrl = getStudentExamUrl(schoolId);
-      const teacherScopedUrl = getTeacherPortalUrl(schoolId);
-
-      const box = document.getElementById("generatedLinksBox");
-      box.innerHTML = `
-        <div class="invite-result-card">
-          <div><strong style="color:var(--safe);">✓ Ready: ${schoolName}</strong> (ID: <code>${schoolId}</code> • <strong>Teacher-Only PIN:</strong> <code>${inviteCode}</code>)</div>
-          <div>
-            <div style="font-size:0.74rem; color:#cbd5e1; margin-bottom:3px;">Student Exam Link (School-scoped only):</div>
-            <div class="link-row">
-              <div class="link-code" id="studentInviteCodeText">${studentExamUrl}</div>
-              <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('studentInviteCodeText').textContent)">Copy Student Link</button>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:0.74rem; color:#cbd5e1; margin-bottom:3px;">Teacher Portal Link (Requires Teacher PIN <code>${inviteCode}</code>):</div>
-            <div class="link-row">
-              <div class="link-code" id="teacherScopedCodeText">${teacherScopedUrl}</div>
-              <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('teacherScopedCodeText').textContent)">Copy Teacher Link</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    document.getElementById("toggleNewSchoolBtn").addEventListener("click", () => {
-      const panel = document.getElementById("newSchoolFormPanel");
-      panel.style.display = panel.style.display === "none" ? "flex" : "none";
+    updateSchoolBadge();
+    schoolSelect.addEventListener("change", () => {
+      updateSchoolBadge();
+      fetchActiveExamForSchool();
     });
 
-    document.getElementById("createSchoolLinkBtn").addEventListener("click", async () => {
-      const nameInput = document.getElementById("newSchoolNameInput");
-      const codeInput = document.getElementById("newSchoolCodeInput");
-      const res = await registerNewSchoolFlow(nameInput.value, codeInput.value);
-      if (res) {
-        nameInput.value = "";
-        codeInput.value = "";
+    // ==========================================
+    // 1. FETCH TEACHER'S ACTIVE EXAM (PDF OR TEXT)
+    // ==========================================
+    const DEFAULT_FALLBACK_EXAM = {
+      exam_title: "Physics & General Science Sample Exam",
+      exam_type: "text",
+      duration_minutes: 10,
+      questions_json: [
+        { q: "1. What is the escape velocity required to leave Earth's gravitational pull?", options: ["7.9 km/s", "11.2 km/s", "3.0 × 10⁸ m/s", "9.8 m/s²"] },
+        { q: "2. According to Einstein's General Relativity, what causes gravity?", options: ["Magnetic monopoles", "Curvature of 4D spacetime by mass/energy", "Atmospheric pressure", "Centrifugal rotation"] },
+        { q: "3. Which law of thermodynamics states that entropy of an isolated system never decreases?", options: ["Zeroth Law", "First Law", "Second Law", "Third Law"] },
+        { q: "4. Induced EMF is proportional to the rate of change of:", options: ["Electrical resistance", "Magnetic flux", "Gravitational potential", "Thermal conductivity"] },
+        { q: "5. What is the boundary around a black hole beyond which no light can escape?", options: ["Photon Sphere", "Accretion Disk", "Event Horizon", "Lagrange Point"] }
+      ],
+      answer_key: [1, 1, 2, 1, 2]
+    };
+
+    let activeExam = DEFAULT_FALLBACK_EXAM;
+    let studentBubbleAnswers = {}; // For PDF A/B/C/D mode
+
+    const quizTitleEl = document.getElementById("quizTitle");
+    const examTimerDisplay = document.getElementById("examTimerDisplay");
+    const dynamicExamWorkspace = document.getElementById("dynamicExamWorkspace");
+
+    async function fetchActiveExamForSchool() {
+      const schoolId = schoolSelect.value;
+      const { data, error } = await supabase
+        .from("school_exams")
+        .select("*")
+        .eq("school_id", schoolId)
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!error && data) {
+        activeExam = data;
+      } else {
+        activeExam = DEFAULT_FALLBACK_EXAM;
       }
-    });
 
-    async function registerNewSchoolFlow(schoolName, customCode = "") {
-      try {
-        const cleanedName = (schoolName || "").trim();
-        if (!cleanedName) {
-          alert("እባክዎ የትምህርት ቤቱን ስም ያስገቡ (ለምሳሌ Addis Swa)።");
-          return null;
-        }
+      quizTitleEl.textContent = `📝 ${activeExam.exam_title}`;
+      examTotalDurationSec = (activeExam.duration_minutes || 10) * 60;
+      examTimeRemainingSec = examTotalDurationSec;
+      updateTimerUI();
+      buildExamWorkspaceUI();
+    }
 
-        const schoolId = slugifySchoolId(cleanedName);
-        const inviteCode = (customCode.trim() || generateInviteCode(cleanedName)).toUpperCase();
+    function buildExamWorkspaceUI() {
+      studentBubbleAnswers = {};
+      if (activeExam.exam_type === "pdf" && activeExam.pdf_data_url) {
+        const totalQ = activeExam.answer_key.length;
+        const safePdfUrl = `${activeExam.pdf_data_url}#toolbar=0&navpanes=0&scrollbar=1`;
+        const qItems = Array.isArray(activeExam.questions_json?.items) ? activeExam.questions_json.items : [];
+        let bubblesHtml = "";
+        for (let i = 0; i < totalQ; i++) {
+          const itemType = qItems[i]?.type || "mcq";
+          const choices = itemType === "tf"
+            ? [{ label: "T", title: "True", idx: 0 }, { label: "F", title: "False", idx: 1 }]
+            : ["A", "B", "C", "D"].map((letter, optIdx) => ({ label: letter, title: letter, idx: optIdx }));
 
-        try {
-          await supabase
-            .from("school_invites")
-            .upsert([{
-              school_id: schoolId,
-              school_name: cleanedName,
-              invite_code: inviteCode,
-              is_active: true
-            }], { onConflict: "school_id" });
-        } catch (dbErr) {
-          console.warn("Supabase offline/fallback mode:", dbErr);
-        }
-
-        SCHOOLS[schoolId] = {
-          school_id: schoolId,
-          school_name: cleanedName,
-          invite_code: inviteCode,
-          pins: [inviteCode, "2026"]
-        };
-        populateSchoolDropdown(schoolId);
-        renderGeneratedLinks(schoolId, cleanedName, inviteCode);
-
-        const studentExamUrl = getStudentExamUrl(schoolId);
-        const teacherScopedUrl = getTeacherPortalUrl(schoolId);
-
-        const gateBox = document.getElementById("gateGeneratedSchoolBox");
-        if (gateBox) {
-          gateBox.innerHTML = `
-            <div class="invite-result-card">
-              <div><strong style="color:var(--safe);">✓ ${cleanedName} ተመዝግቧል!</strong></div>
-              <div>Teacher PIN (ለአስተማሪ ብቻ): <code>${inviteCode}</code></div>
-              <div>
-                <div style="font-size:0.72rem; color:#cbd5e1;">Student Exam Link (ለተማሪ):</div>
-                <div class="link-code" id="gateStudentLink">${studentExamUrl}</div>
-                <button type="button" class="btn-secondary" style="margin-top:4px;" onclick="navigator.clipboard.writeText(document.getElementById('gateStudentLink').textContent)">Copy Student Link</button>
-              </div>
-              <div>
-                <div style="font-size:0.72rem; color:#cbd5e1;">Teacher Portal Link:</div>
-                <div class="link-code" id="gateTeacherLink">${teacherScopedUrl}</div>
+          bubblesHtml += `
+            <div class="bubble-row">
+              <strong style="color:#e2e8f0;">Q${i + 1} <span style="font-size:0.68rem; color:#94a3b8;">(${itemType === "tf" ? "T/F" : "MCQ"})</span></strong>
+              <div class="bubble-btns" data-qidx="${i}">
+                ${choices.map(ch => `
+                  <button type="button" class="bubble-btn" style="${itemType === "tf" ? "width:34px; border-radius:10px;" : ""}" title="${ch.title}" data-q="${i}" data-opt="${ch.idx}">${ch.label}</button>
+                `).join("")}
               </div>
             </div>
           `;
         }
 
-        if (teacherPinInput) teacherPinInput.value = inviteCode;
-        if (pinError) pinError.style.display = "none";
-        return { schoolId, cleanedName, inviteCode };
-      } catch (err) {
-        console.error("registerNewSchoolFlow error:", err);
-        alert("Error creating school: " + err.message);
-        return null;
-      }
-    }
+        dynamicExamWorkspace.innerHTML = `
+          <div class="pdf-exam-split">
+            <iframe class="pdf-viewer-frame" src="${safePdfUrl}" title="Locked Exam PDF"></iframe>
+            <div class="bubble-sheet-box">
+              <div style="font-weight:bold; font-size:0.84rem; color:var(--accent); border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px;">
+                🔘 Digital Answer Sheet (${totalQ} Qs)
+              </div>
+              ${bubblesHtml}
+            </div>
+          </div>
+        `;
 
-    document.getElementById("gateCreateSchoolBtn")?.addEventListener("click", async () => {
-      const inp = document.getElementById("gateNewSchoolName");
-      const res = await registerNewSchoolFlow(inp?.value || "");
-      if (res && inp) inp.value = "";
-    });
-
-    async function unlockTeacherPortal() {
-      const selectedSchoolId = gateSchoolSelect.value;
-      const enteredPin = teacherPinInput.value.trim();
-      if (!enteredPin) return;
-
-      let data = null;
-      try {
-        const res = await supabase
-          .from("school_invites")
-          .select("school_id, school_name, invite_code")
-          .eq("school_id", selectedSchoolId)
-          .eq("is_active", true)
-          .maybeSingle();
-        data = res.data;
-      } catch (_) {}
-
-      const localSchool = SCHOOLS[selectedSchoolId];
-      if (data && (data.invite_code === enteredPin || enteredPin === "2026" || (localSchool && localSchool.pins.includes(enteredPin)))) {
-        activeTenant = { school_id: data.school_id, school_name: data.school_name, invite_code: data.invite_code };
-      } else if (localSchool && localSchool.pins.includes(enteredPin)) {
-        activeTenant = { school_id: localSchool.school_id, school_name: localSchool.school_name, invite_code: localSchool.invite_code };
+        dynamicExamWorkspace.querySelectorAll(".bubble-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const qIdx = parseInt(btn.dataset.q, 10);
+            const optIdx = parseInt(btn.dataset.opt, 10);
+            studentBubbleAnswers[qIdx] = optIdx;
+            btn.parentElement.querySelectorAll(".bubble-btn").forEach(b => b.classList.remove("chosen"));
+            btn.classList.add("chosen");
+          });
+        });
       } else {
-        pinError.style.display = "block";
-        return;
+        const questions = Array.isArray(activeExam.questions_json) ? activeExam.questions_json : DEFAULT_FALLBACK_EXAM.questions_json;
+        dynamicExamWorkspace.innerHTML = `
+          <div class="quiz-scroll">
+            ${questions.map((item, idx) => `
+              <div class="question-card">
+                <div class="question-title">${item.q} ${item.type === "tf" ? '<span style="font-size:0.72rem; color:var(--accent); font-weight:normal;">[True / False]</span>' : ''}</div>
+                ${item.options.map((opt, oIdx) => `
+                  <label class="option-label">
+                    <input type="radio" name="q_${idx}" value="${oIdx}">
+                    <span>${opt}</span>
+                  </label>
+                `).join("")}
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
+    // ==========================================
+    // 2. TIMER & EARLY COMPLETION NOTIFICATION
+    // ==========================================
+    let examTotalDurationSec = 10 * 60;
+    let examTimeRemainingSec = 10 * 60;
+    let examTimerInterval = null;
+    let examSubmitted = false;
+    let activeMediaStream = null;
+
+    const quizLockedState = document.getElementById("quizLockedState");
+    const quizActiveArea = document.getElementById("quizActiveArea");
+    const submitExamBtn = document.getElementById("submitExamBtn");
+    const quizResultBox = document.getElementById("quizResultBox");
+
+    function updateTimerUI() {
+      const mins = Math.floor(examTimeRemainingSec / 60);
+      const secs = examTimeRemainingSec % 60;
+      examTimerDisplay.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      if (examTimeRemainingSec <= 60 && !examSubmitted) {
+        examTimerDisplay.classList.add("urgent");
+      } else {
+        examTimerDisplay.classList.remove("urgent");
+      }
+    }
+
+    function startExamTimer() {
+      quizLockedState.style.display = "none";
+      quizActiveArea.style.display = "block";
+      quizResultBox.style.display = "none";
+      examSubmitted = false;
+
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      examTimerInterval = setInterval(() => {
+        if (examSubmitted) {
+          clearInterval(examTimerInterval);
+          return;
+        }
+        examTimeRemainingSec--;
+        updateTimerUI();
+        if (examTimeRemainingSec <= 0) {
+          clearInterval(examTimerInterval);
+          finishExam(true);
+        }
+      }, 1000);
+    }
+
+    function formatElapsedTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}m ${s}s`;
+    }
+
+    async function finishExam(autoSubmitted = false) {
+      if (examSubmitted) return;
+      examSubmitted = true;
+      running = false;
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      if (desktopHeartbeatInterval) clearInterval(desktopHeartbeatInterval);
+
+      submitExamBtn.disabled = true;
+      submitExamBtn.textContent = "Sending Final Report to Teacher...";
+
+      const answerKey = activeExam.answer_key || [];
+      let score = 0;
+
+      if (activeExam.exam_type === "pdf") {
+        answerKey.forEach((correctOpt, idx) => {
+          if (studentBubbleAnswers[idx] === correctOpt) score++;
+        });
+      } else {
+        answerKey.forEach((correctOpt, idx) => {
+          const selected = document.querySelector(`input[name="q_${idx}"]:checked`);
+          if (selected && parseInt(selected.value, 10) === correctOpt) score++;
+        });
       }
 
-      sessionStorage.setItem("teacher_tenant", JSON.stringify(activeTenant));
-      enterDashboard();
+      const elapsedSec = Math.max(1, examTotalDurationSec - examTimeRemainingSec);
+      const timeTakenStr = formatElapsedTime(elapsedSec);
+      const studentName = studentNameInput.value.trim() || "Student #01";
+      const schoolId = schoolSelect.value;
+      const finalRisk = Math.round(riskScore);
+
+      const completionImage = captureFrameDataUrl(`COMPLETED | Score: ${score}/${answerKey.length}`);
+      const reasonSummary = autoSubmitted
+        ? `EXAM COMPLETED (Time Expired) — ${activeExam.exam_title} | Score: ${score}/${answerKey.length} | Time: ${timeTakenStr} | Risk: ${finalRisk}%`
+        : `EXAM COMPLETED (Finished Early) — ${activeExam.exam_title} | Score: ${score}/${answerKey.length} | Time: ${timeTakenStr} | Risk: ${finalRisk}%`;
+
+      await streamRecordToSupabase({
+        id: "DONE-" + Date.now(),
+        schoolId: schoolId,
+        studentName: studentName,
+        riskScore: finalRisk,
+        reason: reasonSummary,
+        image: completionImage
+      });
+
+      if (activeMediaStream) {
+        activeMediaStream.getTracks().forEach(track => track.stop());
+      }
+      if (audioContext && audioContext.state !== "closed") {
+        audioContext.close().catch(() => {});
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      startBtn.textContent = "✅ Exam Completed & Submitted";
+      statusBadge.textContent = "Session Ended & Delivered ✓";
+      statusBadge.style.borderColor = "var(--safe)";
+      statusBadge.style.color = "var(--safe)";
+      browserStatus.textContent = "Released (Exam Submitted)";
+      browserStatus.style.color = "var(--safe)";
+
+      quizActiveArea.style.display = "none";
+      quizResultBox.style.display = "block";
+      document.getElementById("resultTitle").textContent = autoSubmitted
+        ? "⏰ Time Expired — Exam Submitted to Teacher!"
+        : "✅ ፈተናዎን ጨርሰው አስረክበዋል! (Exam Submitted!)";
+      document.getElementById("resultScoreText").innerHTML =
+        `<strong>School:</strong> ${SCHOOL_NAMES[schoolId]}<br>` +
+        `<strong>Exam:</strong> ${activeExam.exam_title}<br>` +
+        `<strong>Candidate:</strong> ${studentName}<br>` +
+        `<strong>Score:</strong> ${score} / ${answerKey.length} &nbsp;|&nbsp; <strong>Time Taken:</strong> ${timeTakenStr}<br>` +
+        `<strong>Final Integrity Risk:</strong> ${finalRisk}%`;
     }
 
-    function enterDashboard() {
-      pinError.style.display = "none";
-      pinGate.style.display = "none";
-      dashboardWrap.style.display = "flex";
-      activeSchoolPill.textContent = `🏫 School: ${activeTenant.school_name}`;
+    submitExamBtn.addEventListener("click", () => finishExam(false));
 
-      loadSchoolFeeds();
-      loadPublishedExams();
-      subscribeToSchoolRealtime();
+    // ==========================================
+    // 3. AI PROCTORING & ONE-WAY CCTV STREAMING
+    // ==========================================
+    let currentLang = "en";
+    const i18n = {
+      en: {
+        title: "STUDENT EXAMINATION PORTAL — AI PROCTORING",
+        loading: "Loading AI Models...",
+        ready: "Ready (Desktop Guard / AI)",
+        startBtn: "Start Exam & Monitor (Full-Screen)",
+        monitoringBtn: "Exam In Progress (Session Monitored)...",
+        lblRisk: "Suspicion Risk Score",
+        lblBrowser: "Browser & Screen Security",
+        lblAudio: "Mic & Whisper Detection",
+        lblFace: "Head & Eye Iris Gaze",
+        lblHand: "Hand Movement Tracking",
+        lblObject: "Prohibited Objects",
+        lblLogs: "Session Warning Logs (Read-Only)",
+        normal: "Normal",
+        warning: "Warning",
+        danger: "HIGH CHEATING RISK!",
+        safeBadge: "Status: Normal & Focused",
+        desktopGuardBadge: "Desktop Guard: No Cam/Mic — Session Active",
+        browserLocked: "Focused & Full-Screen",
+        tabSwitched: "TAB SWITCH / WINDOW LEFT!",
+        fullscreenExit: "EXITED FULL-SCREEN!",
+        copyAttempt: "COPY/PASTE BLOCKED!",
+        quiet: "Quiet",
+        noMic: "No Mic (Desktop Guard)",
+        calibrating: "Calibrating room noise...",
+        speaking: "Speech / Loud Noise",
+        whispering: "Whispering Detected",
+        focused: "Focused (Center)",
+        noCam: "No Cam (Desktop Guard)",
+        headTurned: "Head Turned Sideways",
+        lookingDown: "Looking Down (Phone/Notes)",
+        sideEye: "Side-Eye Gaze Detected",
+        faceMissing: "Face Not Visible!",
+        multiFace: "Multiple People Detected!",
+        handNormal: "Hands Visible (Normal)",
+        handFace: "Hand Near Ear/Face (Earpiece Risk)",
+        handLow: "Hand Below Desk Edge",
+        handMissing: "Hands Out of View",
+        objClear: "Clear (None)",
+        objFound: "Detected"
+      },
+      am: {
+        title: "የተማሪዎች ፈተና ፖርታል — AI የፈተና መቆጣጠሪያ",
+        loading: "AI ሞዴሎች እየተጫኑ ነው...",
+        ready: "ዝግጁ ነው (Desktop Guard / AI)",
+        startBtn: "ፈተና እና ክትትል ጀምር (Full-Screen)",
+        monitoringBtn: "ፈተናው እየተካሄደ ነው (ክትትል ላይ ነው)...",
+        lblRisk: "የጥርጣሬ ነጥብ (Risk Score)",
+        lblBrowser: "የብራውዘር እና ስክሪን ቁጥጥር",
+        lblAudio: "የድምጽ እና የሹክሹክታ መለያ",
+        lblFace: "ጭንቅላት እና የዓይን ብሌን እይታ",
+        lblHand: "የእጅ እንቅስቃሴ ክትትል",
+        lblObject: "የተከለከሉ ዕቃዎች",
+        lblLogs: "የማስጠንቀቂያ መዝገብ (መሰረዝ አይቻልም)",
+        normal: "መደበኛ",
+        warning: "ጥርጣሬ",
+        danger: "ከፍተኛ የኩረጃ ምልክት!",
+        safeBadge: "ሁኔታው ሰላማዊ ነው",
+        desktopGuardBadge: "Desktop Guard: ካሜራ/ማይክ የለም — Session ክትትል ላይ ነው",
+        browserLocked: "ስክሪኑ ተቆልፏል (መደበኛ)",
+        tabSwitched: "ሌላ ታብ / መስኮት ተከፍቷል!",
+        fullscreenExit: "ከሙሉ ስክሪን (Full-Screen) ወጥቷል!",
+        copyAttempt: "ኮፒ / ፔስት ተሞክሯል!",
+        quiet: "ጸጥታ",
+        noMic: "ማይክሮፎን የለም (Desktop Guard)",
+        calibrating: "የክፍሉን ጸጥታ እየለካ ነው...",
+        speaking: "ንግግር / ከፍተኛ ድምጽ ተሰምቷል",
+        whispering: "ሹክሹክታ ተሰምቷል",
+        focused: "ቀጥታ (ትኩረት ላይ)",
+        noCam: "ካሜራ የለም (Desktop Guard)",
+        headTurned: "ጭንቅላት ወደ ጎን ዞሯል",
+        lookingDown: "ወደ ታች አጎንብሷል",
+        sideEye: "ዓይን ወደ ጎን ሰርቋል",
+        faceMissing: "ፊት ከካሜራ ጠፍቷል!",
+        multiFace: "ከአንድ በላይ ሰው ታይቷል!",
+        handNormal: "እጆች ይታያሉ (መደበኛ)",
+        handFace: "እጅ ወደ ጆሮ/ፊት ተጠግቷል!",
+        handLow: "እጅ ከጠረጴዛ በታች ዝቅ ብሏል",
+        handMissing: "እጆች ከእይታ ውጪ ናቸው",
+        objClear: "ምንም አልተገኘም",
+        objFound: "ተገኝቷል"
+      }
+    };
+    const t = (key) => i18n[currentLang][key] || key;
+
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("output_canvas");
+    const ctx = canvas.getContext("2d");
+    const startBtn = document.getElementById("startBtn");
+    const langBtn = document.getElementById("langBtn");
+    const dbBadge = document.getElementById("dbBadge");
+    const studentNameInput = document.getElementById("studentNameInput");
+    const statusBadge = document.getElementById("statusBadge");
+    const riskText = document.getElementById("riskText");
+    const riskFill = document.getElementById("riskFill");
+    const browserStatus = document.getElementById("browserStatus");
+    const audioStatus = document.getElementById("audioStatus");
+    const audioFill = document.getElementById("audioFill");
+    const faceStatus = document.getElementById("faceStatus");
+    const handStatus = document.getElementById("handStatus");
+    const objectStatus = document.getElementById("objectStatus");
+    const logBox = document.getElementById("logBox");
+
+    let faceLandmarker, handLandmarker, objectDetector;
+    let audioContext, analyser, frequencyData;
+    let ambientBaseline = 12;
+    let calibrationSamples = [];
+    let isCalibrated = false;
+
+    let running = false;
+    let lastVideoTime = -1;
+    let frameCount = 0;
+    let riskScore = 0;
+    let lastLogTime = 0;
+    let lastSnapshotTime = 0;
+    let lastHeartbeatTime = 0;
+    let cachedDetections = [];
+
+    const PROHIBITED_ITEMS = ["cell phone", "book", "laptop", "remote"];
+
+    function syncFontLocale() {
+      document.body.classList.toggle("lang-am", currentLang === "am");
+      document.body.classList.toggle("lang-en", currentLang === "en");
     }
+    syncFontLocale();
 
-    const savedSession = sessionStorage.getItem("teacher_tenant");
-    if (savedSession) {
-      try {
-        activeTenant = JSON.parse(savedSession);
-        if (activeTenant && activeTenant.school_id) {
-          enterDashboard();
-        }
-      } catch (e) {}
-    }
-
-    unlockPortalBtn.addEventListener("click", unlockTeacherPortal);
-    teacherPinInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") unlockTeacherPortal();
+    langBtn.addEventListener("click", () => {
+      currentLang = currentLang === "en" ? "am" : "en";
+      syncFontLocale();
+      document.getElementById("appTitle").textContent = t("title");
+      document.getElementById("lblRisk").textContent = t("lblRisk");
+      document.getElementById("lblBrowser").textContent = t("lblBrowser");
+      document.getElementById("lblAudio").textContent = t("lblAudio");
+      document.getElementById("lblFace").textContent = t("lblFace");
+      document.getElementById("lblHand").textContent = t("lblHand");
+      document.getElementById("lblObject").textContent = t("lblObject");
+      document.getElementById("lblLogs").textContent = t("lblLogs");
+      if (!examSubmitted) {
+        startBtn.textContent = running ? t("monitoringBtn") : t("startBtn");
+      }
     });
 
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      sessionStorage.removeItem("teacher_tenant");
-      activeTenant = null;
-      teacherPinInput.value = "";
-      dashboardWrap.style.display = "none";
-      pinGate.style.display = "flex";
+    function triggerBrowserViolation(reasonKey, penalty = 25) {
+      if (!running || examSubmitted) return;
+      const msg = t(reasonKey);
+      browserStatus.textContent = msg;
+      browserStatus.style.color = "var(--danger)";
+      riskScore = Math.min(100, riskScore + penalty);
+      addLog(msg);
+      updateRiskScore(0, msg);
+      if (riskScore >= 70) {
+        captureAndStreamSnapshot(msg, false);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && running && !examSubmitted) {
+        triggerBrowserViolation("tabSwitched", 35);
+      } else if (!document.hidden && running && !examSubmitted) {
+        setTimeout(() => {
+          browserStatus.textContent = t("browserLocked");
+          browserStatus.style.color = "var(--accent)";
+        }, 2500);
+      }
     });
 
-    document.getElementById("copyStudentLinkBtn").addEventListener("click", () => {
-      if (!activeTenant) return;
-      const studentLink = getStudentExamUrl(activeTenant.school_id);
-      navigator.clipboard.writeText(studentLink).then(() => {
-        alert(`Student Exam Link for ${activeTenant.school_name} copied:\n${studentLink}`);
+    window.addEventListener("blur", () => {
+      if (running && !examSubmitted) triggerBrowserViolation("tabSwitched", 25);
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && running && !examSubmitted) {
+        triggerBrowserViolation("fullscreenExit", 30);
+      }
+    });
+
+    ["copy", "paste", "cut", "contextmenu"].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        e.preventDefault();
+        if (running && !examSubmitted) triggerBrowserViolation("copyAttempt", 15);
       });
     });
 
-    // ==========================================
-    // 2. TAB SWITCHING
-    // ==========================================
-    const tabCCTVBtn = document.getElementById("tabCCTVBtn");
-    const tabExamBtn = document.getElementById("tabExamBtn");
-    const cctvTabSection = document.getElementById("cctvTabSection");
-    const examTabSection = document.getElementById("examTabSection");
-
-    tabCCTVBtn.addEventListener("click", () => {
-      tabCCTVBtn.classList.add("active");
-      tabExamBtn.classList.remove("active");
-      cctvTabSection.style.display = "flex";
-      examTabSection.style.display = "none";
-    });
-
-    tabExamBtn.addEventListener("click", () => {
-      tabExamBtn.classList.add("active");
-      tabCCTVBtn.classList.remove("active");
-      examTabSection.style.display = "block";
-      cctvTabSection.style.display = "none";
-    });
-
-    // ==========================================
-    // 3. EXAM BUILDER (LOCKED PDF + A/B/C/D OR MANUAL TEXT)
-    // ==========================================
-    let builderMode = "pdf";
-    let uploadedPdfBase64 = null;
-
-    const modePdfBtn = document.getElementById("modePdfBtn");
-    const modeTextBtn = document.getElementById("modeTextBtn");
-    const pdfBuilderArea = document.getElementById("pdfBuilderArea");
-    const textBuilderArea = document.getElementById("textBuilderArea");
-    const pdfFileInput = document.getElementById("pdfFileInput");
-    const pdfFileStatus = document.getElementById("pdfFileStatus");
-    const pdfQuestionCount = document.getElementById("pdfQuestionCount");
-    const pdfAnswerKeyGrid = document.getElementById("pdfAnswerKeyGrid");
-    const textQuestionsContainer = document.getElementById("textQuestionsContainer");
-    const publishExamBtn = document.getElementById("publishExamBtn");
-
-    modePdfBtn.addEventListener("click", () => {
-      builderMode = "pdf";
-      modePdfBtn.classList.add("selected");
-      modeTextBtn.classList.remove("selected");
-      pdfBuilderArea.style.display = "flex";
-      textBuilderArea.style.display = "none";
-    });
-
-    modeTextBtn.addEventListener("click", () => {
-      builderMode = "text";
-      modeTextBtn.classList.add("selected");
-      modePdfBtn.classList.remove("selected");
-      textBuilderArea.style.display = "flex";
-      pdfBuilderArea.style.display = "none";
-    });
-
-    function syncPdfAnswerOptions(qNum) {
-      const typeSel = document.getElementById(`pdf_qtype_${qNum}`);
-      const ansSel = document.getElementById(`pdf_ans_${qNum}`);
-      if (!typeSel || !ansSel) return;
-      const prevVal = ansSel.value;
-      if (typeSel.value === "tf") {
-        ansSel.innerHTML = `
-          <option value="0">True</option>
-          <option value="1">False</option>
-        `;
-        ansSel.value = (prevVal === "0" || prevVal === "1") ? prevVal : "0";
-      } else {
-        ansSel.innerHTML = `
-          <option value="0">A</option>
-          <option value="1">B</option>
-          <option value="2">C</option>
-          <option value="3">D</option>
-        `;
-        if (["0", "1", "2", "3"].includes(prevVal)) ansSel.value = prevVal;
-      }
-    }
-
-    function renderPdfAnswerGrid() {
-      const count = Math.max(1, Math.min(100, parseInt(pdfQuestionCount.value, 10) || 10));
-      let html = "";
-      for (let i = 1; i <= count; i++) {
-        html += `
-          <div class="ans-item" style="flex-direction:column; align-items:stretch; gap:5px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong>Q${i}</strong>
-              <select id="pdf_qtype_${i}" onchange="window.__syncPdfQ(${i})" style="font-size:0.72rem; padding:2px 4px;">
-                <option value="mcq">MCQ</option>
-                <option value="tf">T/F</option>
-              </select>
-            </div>
-            <select id="pdf_ans_${i}">
-              <option value="0">A</option>
-              <option value="1">B</option>
-              <option value="2">C</option>
-              <option value="3">D</option>
-            </select>
-          </div>
-        `;
-      }
-      pdfAnswerKeyGrid.innerHTML = html;
-    }
-    window.__syncPdfQ = syncPdfAnswerOptions;
-    pdfQuestionCount.addEventListener("input", renderPdfAnswerGrid);
-    renderPdfAnswerGrid();
-
-    pdfFileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (file.size > 6 * 1024 * 1024) {
-        alert("Please upload a PDF smaller than 6 MB.");
-        pdfFileInput.value = "";
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        uploadedPdfBase64 = reader.result;
-        pdfFileStatus.innerHTML = `<span style="color:#00e676; font-weight:bold;">✓ Loaded: ${file.name} (${Math.round(file.size / 1024)} KB) — Ready to lock & publish</span>`;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    let textQIndex = 0;
-    function toggleTextCardType(cardEl) {
-      const qType = cardEl.querySelector(".tq-type").value;
-      const optsBox = cardEl.querySelector(".tq-options-grid");
-      const corrSel = cardEl.querySelector(".tq-correct");
-      if (qType === "tf") {
-        optsBox.style.display = "none";
-        corrSel.innerHTML = `
-          <option value="0">Correct: True</option>
-          <option value="1">Correct: False</option>
-        `;
-      } else {
-        optsBox.style.display = "grid";
-        corrSel.innerHTML = `
-          <option value="0">Correct: A</option>
-          <option value="1">Correct: B</option>
-          <option value="2">Correct: C</option>
-          <option value="3">Correct: D</option>
-        `;
-      }
-    }
-
-    function addTextQuestionCard() {
-      textQIndex++;
-      const idx = textQIndex;
-      const div = document.createElement("div");
-      div.className = "text-q-card";
-      div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="color:var(--accent); font-size:0.85rem;">Question #${idx}</strong>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <select class="tq-type" style="background:#0b0f19; color:var(--accent); border:1px solid rgba(0,242,254,0.45); border-radius:6px; padding:3px 8px; font-size:0.78rem;">
-              <option value="mcq">Multiple Choice (A-D)</option>
-              <option value="tf">True / False</option>
-            </select>
-            <select class="tq-correct" style="background:#0b0f19; color:#00e676; border:1px solid #00e676; border-radius:6px; padding:3px 8px; font-size:0.78rem;">
-              <option value="0">Correct: A</option>
-              <option value="1">Correct: B</option>
-              <option value="2">Correct: C</option>
-              <option value="3">Correct: D</option>
-            </select>
-          </div>
-        </div>
-        <textarea class="textarea-field tq-prompt" rows="2" placeholder="Type or paste question or True/False statement here..."></textarea>
-        <div class="tq-options-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <input type="text" class="input-field tq-opt-0" placeholder="Option A">
-          <input type="text" class="input-field tq-opt-1" placeholder="Option B">
-          <input type="text" class="input-field tq-opt-2" placeholder="Option C">
-          <input type="text" class="input-field tq-opt-3" placeholder="Option D">
-        </div>
-      `;
-      div.querySelector(".tq-type").addEventListener("change", () => toggleTextCardType(div));
-      textQuestionsContainer.appendChild(div);
-    }
-    addTextQuestionCard();
-    addTextQuestionCard();
-    document.getElementById("addTextQuestionBtn").addEventListener("click", addTextQuestionCard);
-
-    publishExamBtn.addEventListener("click", async () => {
-      if (!activeTenant) return;
-      const title = document.getElementById("examTitleInput").value.trim() || `${activeTenant.school_name} Official Exam`;
-      const duration = Math.max(1, parseInt(document.getElementById("examDurationInput").value, 10) || 10);
-
-      let payload = {
-        school_id: activeTenant.school_id,
-        exam_title: title,
-        exam_type: builderMode,
-        duration_minutes: duration,
-        is_active: true
-      };
-
-      if (builderMode === "pdf") {
-        if (!uploadedPdfBase64) {
-          alert("Please select a PDF file first!");
-          return;
+    async function streamRecordToSupabase(record) {
+      const { error } = await supabase.from("exam_violations").insert([
+        {
+          violation_code: record.id,
+          school_id: record.schoolId,
+          student_name: record.studentName,
+          risk_score: record.riskScore,
+          reason: record.reason,
+          image_base64: record.image
         }
-        const count = Math.max(1, Math.min(100, parseInt(pdfQuestionCount.value, 10) || 10));
-        const answerKey = [];
-        const pdfItems = [];
-        for (let i = 1; i <= count; i++) {
-          const qType = document.getElementById(`pdf_qtype_${i}`)?.value || "mcq";
-          const ansIdx = parseInt(document.getElementById(`pdf_ans_${i}`).value, 10);
-          answerKey.push(ansIdx);
-          pdfItems.push({ index: i - 1, type: qType });
-        }
-        payload.pdf_data_url = uploadedPdfBase64;
-        payload.questions_json = { totalQuestions: count, items: pdfItems };
-        payload.answer_key = answerKey;
-      } else {
-        const cards = document.querySelectorAll(".text-q-card");
-        const questions = [];
-        const answerKey = [];
-        cards.forEach((card) => {
-          const prompt = card.querySelector(".tq-prompt").value.trim();
-          const qType = card.querySelector(".tq-type")?.value || "mcq";
-          const correct = parseInt(card.querySelector(".tq-correct").value, 10);
-          if (prompt) {
-            if (qType === "tf") {
-              questions.push({
-                q: `${questions.length + 1}. ${prompt}`,
-                type: "tf",
-                options: ["True", "False"]
-              });
-            } else {
-              const opts = [
-                card.querySelector(".tq-opt-0").value.trim() || "Option A",
-                card.querySelector(".tq-opt-1").value.trim() || "Option B",
-                card.querySelector(".tq-opt-2").value.trim() || "Option C",
-                card.querySelector(".tq-opt-3").value.trim() || "Option D"
-              ];
-              questions.push({
-                q: `${questions.length + 1}. ${prompt}`,
-                type: "mcq",
-                options: opts
-              });
-            }
-            answerKey.push(correct);
-          }
-        });
-
-        if (questions.length === 0) {
-          alert("Please enter at least one question!");
-          return;
-        }
-        payload.questions_json = questions;
-        payload.answer_key = answerKey;
-      }
-
-      publishExamBtn.disabled = true;
-      publishExamBtn.textContent = "Publishing Exam to Student Portal...";
-
-      // Always save to instant local sync so manual exams work immediately
-      saveLocalExam(payload);
-
-      let dbError = null;
-      try {
-        await supabase
-          .from("school_exams")
-          .update({ is_active: false })
-          .eq("school_id", activeTenant.school_id);
-
-        const { error } = await supabase.from("school_exams").insert([payload]);
-        dbError = error;
-      } catch (err) {
-        dbError = err;
-      }
-
-      publishExamBtn.disabled = false;
-      publishExamBtn.textContent = "🚀 Publish Exam Live to Students Now";
-
-      if (dbError) {
-        alert(`✅ "${title}" saved locally & ready for ${activeTenant.school_name}'s Student Portal! (Supabase note: ${dbError.message})`);
-      } else {
-        alert(`✅ "${title}" is now LIVE on ${activeTenant.school_name}'s Student Exam Portal!`);
-      }
-      loadPublishedExams();
-    });
-
-    async function loadPublishedExams() {
-      if (!activeTenant) return;
-      const listEl = document.getElementById("publishedExamsList");
-      const localSchoolExams = readLocalExams().filter(e => e.school_id === activeTenant.school_id);
-
-      let cloudExams = [];
-      try {
-        const { data } = await supabase
-          .from("school_exams")
-          .select("id, exam_title, exam_type, duration_minutes, answer_key, is_active, created_at")
-          .eq("school_id", activeTenant.school_id)
-          .order("created_at", { ascending: false })
-          .limit(15);
-        if (Array.isArray(data)) cloudExams = data;
-      } catch (_) {}
-
-      const merged = [...localSchoolExams, ...cloudExams].filter((item, idx, arr) =>
-        arr.findIndex(x => x.exam_title === item.exam_title && x.created_at === item.created_at) === idx
-      );
-
-      if (merged.length === 0) {
-        listEl.innerHTML = `<div style="color:#94a3b8; font-size:0.82rem;">No exams published yet. Use the form on the left to upload a PDF or write questions.</div>`;
-        return;
-      }
-
-      listEl.innerHTML = merged.map((ex, i) => {
-        const isLive = i === 0 || ex.is_active;
-        return `
-          <div class="published-exam-item" style="border-color: ${isLive ? "var(--safe)" : "rgba(255,255,255,0.12)"};">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong style="color:#fff; font-size:0.9rem;">${ex.exam_title}</strong>
-              <span class="risk-tag ${isLive ? "done" : "safe"}">${isLive ? "ACTIVE LIVE" : "ARCHIVED"}</span>
-            </div>
-            <div style="font-size:0.76rem; color:#cbd5e1;">
-              Mode: <strong>${ex.exam_type === "pdf" ? "📄 Locked PDF + A/B/C/D" : "✍️ Manual Text / MCQ"}</strong> •
-              Questions: <strong>${Array.isArray(ex.answer_key) ? ex.answer_key.length : 0}</strong> •
-              Time: <strong>${ex.duration_minutes} mins</strong>
-            </div>
-            <div style="font-size:0.7rem; color:#94a3b8;">
-              Published: ${ex.created_at ? new Date(ex.created_at).toLocaleString() : "Just now"}
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-    document.getElementById("refreshExamsBtn").addEventListener("click", loadPublishedExams);
-
-    // ==========================================
-    // 4. LIVE CCTV & COMPLETION NOTIFICATIONS
-    // ==========================================
-    const cctvGrid = document.getElementById("cctvGrid");
-    const completedList = document.getElementById("completedList");
-    const toastStack = document.getElementById("toastStack");
-    const searchInput = document.getElementById("searchInput");
-    const filterModeSelect = document.getElementById("filterModeSelect");
-
-    function playNotificationChime() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.18, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.45);
-      } catch (e) {}
-    }
-
-    function showCompletionToast(record) {
-      playNotificationChime();
-      const toast = document.createElement("div");
-      toast.className = "toast-card";
-      toast.innerHTML = `
-        <div style="font-weight:bold; color:#00e676; font-size:0.9rem;">
-          ✅ ${record.student_name} ፈተናውን ጨርሷል!
-        </div>
-        <div style="font-size:0.78rem; color:#e2e8f0; margin-top:4px;">
-          ${record.reason}
-        </div>
-      `;
-      toastStack.prepend(toast);
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transition = "opacity 0.4s";
-        setTimeout(() => toast.remove(), 400);
-      }, 9000);
-    }
-
-    async function loadSchoolFeeds() {
-      if (!activeTenant) return;
-      const { data, error } = await supabase
-        .from("exam_violations")
-        .select("*")
-        .eq("school_id", activeTenant.school_id)
-        .order("created_at", { ascending: false })
-        .limit(90);
+      ]);
 
       if (error) {
-        cctvGrid.innerHTML = `<div style="color: var(--danger);">Database error: ${error.message}</div>`;
-        return;
-      }
-
-      schoolRecords = data || [];
-      renderCCTVGrid();
-    }
-
-    function isCompletionRecord(row) {
-      return (row.violation_code && row.violation_code.startsWith("DONE-")) ||
-             (row.reason && row.reason.startsWith("EXAM COMPLETED"));
-    }
-
-    function renderCCTVGrid() {
-      const q = searchInput.value.trim().toLowerCase();
-      const mode = filterModeSelect.value;
-
-      const completedRows = schoolRecords.filter(isCompletionRecord);
-
-      if (completedRows.length === 0) {
-        completedList.innerHTML = `<div style="font-size: 0.8rem; color: #94a3b8;">No student has submitted their exam yet...</div>`;
+        setDbConnectionState(false, navigator.onLine ? "Reconnecting..." : "Offline / Slow Net");
       } else {
-        completedList.innerHTML = completedRows.map(row => `
-          <div class="completed-chip">
-            <div style="font-weight:bold; color:#00e676;">✅ ${row.student_name}</div>
-            <div style="color:#e2e8f0; margin-top:3px;">${row.reason.replace("EXAM COMPLETED ", "")}</div>
-            <div style="color:#94a3b8; font-size:0.72rem; margin-top:3px;">
-              Submitted at ${new Date(row.created_at).toLocaleTimeString()}
-            </div>
-          </div>
-        `).join("");
+        setDbConnectionState(true, "✓");
       }
-
-      const filtered = schoolRecords.filter(row => {
-        const done = isCompletionRecord(row);
-        if (mode === "completed" && !done) return false;
-        if (mode === "violations" && (done || row.risk_score < 70)) return false;
-        if (mode === "critical" && (done || row.risk_score < 85)) return false;
-        if (q) {
-          const matchName = row.student_name && row.student_name.toLowerCase().includes(q);
-          const matchReason = row.reason && row.reason.toLowerCase().includes(q);
-          return matchName || matchReason;
-        }
-        return true;
-      });
-
-      document.getElementById("statCompleted").textContent = completedRows.length;
-      document.getElementById("statTotal").textContent = schoolRecords.length;
-      document.getElementById("statViolations").textContent = schoolRecords.filter(r => !isCompletionRecord(r) && r.risk_score >= 70).length;
-      document.getElementById("statStudents").textContent = new Set(schoolRecords.map(r => r.student_name)).size;
-
-      if (filtered.length === 0) {
-        cctvGrid.innerHTML = `<div style="color: #94a3b8;">No matching feeds found for ${activeTenant.school_name}.</div>`;
-        return;
-      }
-
-      cctvGrid.innerHTML = filtered.map(row => {
-        const done = isCompletionRecord(row);
-        const isViolation = !done && row.risk_score >= 70;
-        const cardClass = done ? "completed-feed" : (isViolation ? "" : "normal-feed");
-        const tagClass = done ? "done" : (isViolation ? "" : "safe");
-        const tagLabel = done ? "COMPLETED ✓" : (isViolation ? `${row.risk_score}% RISK` : "LIVE CCTV");
-
-        return `
-          <div class="cctv-card ${cardClass}">
-            <img src="${row.image_base64}" alt="Student Feed">
-            <div class="cctv-body">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong style="color:#00f2fe;">${row.student_name}</strong>
-                <span class="risk-tag ${tagClass}">${tagLabel}</span>
-              </div>
-              <div style="color:${done ? "#6ee7b7" : (isViolation ? "#ffb4ab" : "#a7f3d0")}; font-weight:600;">
-                ${row.reason}
-              </div>
-              <div style="color:#94a3b8; font-size:0.72rem;">
-                ${new Date(row.created_at).toLocaleTimeString()} • ${row.violation_code}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
     }
 
-    searchInput.addEventListener("input", renderCCTVGrid);
-    filterModeSelect.addEventListener("change", renderCCTVGrid);
-    document.getElementById("refreshBtn").addEventListener("click", loadSchoolFeeds);
+    function captureFrameDataUrl(bannerText, bannerColor = "#00e676") {
+      const snapCanvas = document.createElement("canvas");
+      snapCanvas.width = 320;
+      snapCanvas.height = 240;
+      const snapCtx = snapCanvas.getContext("2d");
 
-    function subscribeToSchoolRealtime() {
-      supabase
-        .channel("school_cctv_stream_v3")
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "exam_violations" },
-          (payload) => {
-            if (activeTenant && payload.new.school_id === activeTenant.school_id) {
-              schoolRecords.unshift(payload.new);
-              if (isCompletionRecord(payload.new)) {
-                showCompletionToast(payload.new);
+      if (video.videoWidth) {
+        snapCtx.save();
+        snapCtx.scale(-1, 1);
+        snapCtx.drawImage(video, -snapCanvas.width, 0, snapCanvas.width, snapCanvas.height);
+        snapCtx.drawImage(canvas, -snapCanvas.width, 0, snapCanvas.width, snapCanvas.height);
+        snapCtx.restore();
+      } else {
+        snapCtx.fillStyle = "#0b0f19";
+        snapCtx.fillRect(0, 0, snapCanvas.width, snapCanvas.height);
+        snapCtx.strokeStyle = "rgba(34, 211, 238, 0.35)";
+        snapCtx.lineWidth = 2;
+        snapCtx.strokeRect(10, 10, snapCanvas.width - 20, snapCanvas.height - 44);
+        snapCtx.fillStyle = "#22d3ee";
+        snapCtx.font = "bold 14px sans-serif";
+        snapCtx.fillText("DESKTOP GUARD SESSION ACTIVE", 24, 72);
+        snapCtx.fillStyle = "#cbd5e1";
+        snapCtx.font = "12px sans-serif";
+        snapCtx.fillText("No local camera/mic hardware on lab PC", 24, 98);
+        snapCtx.fillText(`Student: ${studentNameInput.value.trim() || "Student #01"}`, 24, 122);
+      }
+
+      snapCtx.fillStyle = "rgba(0,0,0,0.75)";
+      snapCtx.fillRect(0, snapCanvas.height - 24, snapCanvas.width, 24);
+      snapCtx.fillStyle = bannerColor;
+      snapCtx.font = "bold 11px sans-serif";
+      snapCtx.fillText(`${bannerText} | ${new Date().toLocaleTimeString()}`, 8, snapCanvas.height - 8);
+
+      return snapCanvas.toDataURL("image/jpeg", 0.7);
+    }
+
+    function captureAndStreamSnapshot(reason, isHeartbeat = false) {
+      if (examSubmitted) return;
+      const now = Date.now();
+
+      if (isHeartbeat) {
+        if (now - lastHeartbeatTime < 15000) return;
+        lastHeartbeatTime = now;
+      } else {
+        if (now - lastSnapshotTime < 4000) return;
+        lastSnapshotTime = now;
+      }
+
+      const bannerText = isHeartbeat
+        ? (desktopFallbackActive ? "DESKTOP GUARD" : "LIVE CCTV")
+        : `RISK: ${Math.round(riskScore)}%`;
+      const bannerColor = isHeartbeat ? "#00e676" : "#ff3b3b";
+      const imageDataUrl = captureFrameDataUrl(bannerText, bannerColor);
+      const studentName = studentNameInput.value.trim() || "Student #01";
+      const schoolId = schoolSelect.value;
+
+      streamRecordToSupabase({
+        id: (isHeartbeat ? (desktopFallbackActive ? "GUARD-" : "CCTV-") : "EV-") + now,
+        schoolId: schoolId,
+        studentName: studentName,
+        riskScore: isHeartbeat ? Math.max(0, Math.round(riskScore)) : Math.round(riskScore),
+        reason: reason,
+        image: imageDataUrl
+      });
+    }
+
+    async function initApp() {
+      await resolveSchoolContext();
+      await fetchActiveExamForSchool();
+      statusBadge.textContent = t("loading");
+
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+        );
+
+        faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+            delegate: "GPU"
+          },
+          outputFaceBlendshapes: true,
+          runningMode: "VIDEO",
+          numFaces: 2
+        });
+
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 2
+        });
+
+        objectDetector = await ObjectDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite",
+            delegate: "GPU"
+          },
+          scoreThreshold: 0.45,
+          runningMode: "VIDEO"
+        });
+      } catch (aiErr) {
+        console.warn("Vision models not loaded (offline/low-spec lab PC):", aiErr);
+      }
+
+      await refreshDbConnectionStatus();
+
+      statusBadge.textContent = t("ready");
+      startBtn.disabled = false;
+    }
+
+    function setDbConnectionState(connected, statusLabel = "") {
+      if (!dbBadge) return;
+      if (connected) {
+        dbBadge.classList.add("connected");
+        dbBadge.innerHTML = `<span class="db-spinner" aria-hidden="true"></span><span>${statusLabel || "✓"}</span>`;
+      } else {
+        dbBadge.classList.remove("connected");
+        const fallbackLabel = navigator.onLine ? "Reconnecting..." : "Offline / Slow Net";
+        dbBadge.innerHTML = `<span class="db-spinner" aria-hidden="true"></span><span>${statusLabel || fallbackLabel}</span>`;
+      }
+    }
+
+    async function refreshDbConnectionStatus() {
+      if (!navigator.onLine) {
+        setDbConnectionState(false, "Offline / Slow Net");
+        return;
+      }
+      setDbConnectionState(false, "Connecting...");
+      try {
+        const { error } = await supabase.from("exam_violations").select("id").limit(1);
+        if (!error) {
+          setDbConnectionState(true, "✓");
+        } else {
+          setDbConnectionState(false, "Reconnecting...");
+        }
+      } catch (_) {
+        setDbConnectionState(false, "Reconnecting...");
+      }
+    }
+
+    window.addEventListener("offline", () => {
+      setDbConnectionState(false, "Offline / Slow Net");
+    });
+
+    window.addEventListener("online", () => {
+      refreshDbConnectionStatus();
+    });
+
+    setInterval(() => {
+      if (dbBadge && !dbBadge.classList.contains("connected") && navigator.onLine) {
+        refreshDbConnectionStatus();
+      }
+    }, 5000);
+
+    initApp();
+
+    function activateDesktopGuardFallback(reasonDetail = "No camera/mic detected on desktop") {
+      desktopFallbackActive = true;
+      running = true;
+      startBtn.textContent = t("monitoringBtn");
+      startBtn.disabled = true;
+      studentNameInput.disabled = true;
+      schoolSelect.disabled = true;
+      proctoringModeSelect.disabled = true;
+
+      browserStatus.textContent = `${t("browserLocked")} (Desktop Guard)`;
+      browserStatus.style.color = "var(--accent)";
+      faceStatus.textContent = t("noCam");
+      handStatus.textContent = t("noCam");
+      objectStatus.textContent = "Session Guard Active";
+      audioStatus.textContent = t("noMic");
+
+      statusBadge.textContent = t("desktopGuardBadge");
+      statusBadge.style.borderColor = "var(--warning)";
+      statusBadge.style.color = "#fde68a";
+      showFallbackNotice(
+        `🖥️ ${reasonDetail}. Running in Desktop Guard mode (tab switch, window blur, fullscreen & copy/paste monitoring active).`
+      );
+
+      startExamTimer();
+      captureAndStreamSnapshot("Desktop Guard Session Started (No Cam/Mic)", true);
+
+      if (desktopHeartbeatInterval) clearInterval(desktopHeartbeatInterval);
+      desktopHeartbeatInterval = setInterval(() => {
+        if (running && !examSubmitted) {
+          captureAndStreamSnapshot("Desktop Guard Session Check-In", true);
+        }
+      }, 15000);
+    }
+
+    startBtn.addEventListener("click", async () => {
+      if (running || examSubmitted) return;
+      const selectedMode = proctoringModeSelect.value;
+
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (selectedMode === "desktop-guard") {
+            activateDesktopGuardFallback("Browser media API unavailable on this lab desktop");
+            return;
+          }
+          alert("Camera/Microphone API is not available on this device.");
+          return;
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480 },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: true
+          }
+        });
+        activeMediaStream = stream;
+
+        try {
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const source = audioContext.createMediaStreamSource(stream);
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 512;
+          analyser.smoothingTimeConstant = 0.4;
+          source.connect(analyser);
+          frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        } catch (_) {
+          audioStatus.textContent = t("noMic");
+        }
+
+        video.srcObject = stream;
+        video.addEventListener("loadeddata", () => {
+          running = true;
+          startBtn.textContent = t("monitoringBtn");
+          startBtn.disabled = true;
+          studentNameInput.disabled = true;
+          schoolSelect.disabled = true;
+          proctoringModeSelect.disabled = true;
+          browserStatus.textContent = t("browserLocked");
+
+          startExamTimer();
+          if (faceLandmarker && handLandmarker && objectDetector) {
+            predictWebcam();
+          } else {
+            activateDesktopGuardFallback("Vision models unavailable — running Desktop Session Guard");
+          }
+        });
+      } catch (err) {
+        if (selectedMode === "desktop-guard") {
+          activateDesktopGuardFallback(`No camera/mic hardware or permission (${err.name || err.message})`);
+        } else {
+          alert("Camera/Mic required for Strict Cam & Mic mode: " + err.message + "\nSwitch mode to 'Desktop Guard' if this lab PC has no camera or mic.");
+        }
+      }
+    });
+
+    function analyzeAudio() {
+      if (!analyser) return { isSpeaking: false, isWhispering: false, calibrating: false };
+
+      analyser.getByteFrequencyData(frequencyData);
+      let voiceSum = 0;
+      let count = 0;
+      for (let i = 3; i <= 36; i++) {
+        voiceSum += frequencyData[i];
+        count++;
+      }
+      const avgVoiceEnergy = voiceSum / count;
+
+      if (!isCalibrated) {
+        calibrationSamples.push(avgVoiceEnergy);
+        if (calibrationSamples.length >= 60) {
+          const sum = calibrationSamples.reduce((a, b) => a + b, 0);
+          ambientBaseline = Math.max(8, (sum / calibrationSamples.length) + 5);
+          isCalibrated = true;
+        }
+        return { isSpeaking: false, isWhispering: false, calibrating: true };
+      }
+
+      const normalizedLevel = Math.min(100, Math.round((avgVoiceEnergy / 120) * 100));
+      audioFill.style.width = `${normalizedLevel}%`;
+
+      const isSpeaking = avgVoiceEnergy > ambientBaseline + 22;
+      const isWhispering = !isSpeaking && avgVoiceEnergy > ambientBaseline + 8;
+
+      if (isSpeaking) {
+        audioFill.style.backgroundColor = "var(--danger)";
+        audioStatus.textContent = `${t("speaking")} (${normalizedLevel}%)`;
+        audioStatus.style.color = "var(--danger)";
+      } else if (isWhispering) {
+        audioFill.style.backgroundColor = "var(--warning)";
+        audioStatus.textContent = `${t("whispering")} (${normalizedLevel}%)`;
+        audioStatus.style.color = "var(--warning)";
+      } else {
+        audioFill.style.backgroundColor = "var(--accent)";
+        audioStatus.textContent = `${t("quiet")} (${normalizedLevel}%)`;
+        audioStatus.style.color = "var(--accent)";
+      }
+
+      return { isSpeaking, isWhispering, calibrating: false };
+    }
+
+    async function predictWebcam() {
+      if (!running || examSubmitted || desktopFallbackActive) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const drawingUtils = new DrawingUtils(ctx);
+
+      let startTimeMs = performance.now();
+      if (lastVideoTime !== video.currentTime) {
+        lastVideoTime = video.currentTime;
+        frameCount++;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        captureAndStreamSnapshot("Live CCTV Check-In (Normal)", true);
+
+        let suspicionDelta = 0;
+        let activeReasons = [];
+        let nosePos = null;
+        let lookingAway = false;
+        let mouthMoving = false;
+
+        const audio = analyzeAudio();
+        if (audio.calibrating) audioStatus.textContent = t("calibrating");
+
+        const faceResults = faceLandmarker.detectForVideo(video, startTimeMs);
+        if (faceResults.faceLandmarks && faceResults.faceLandmarks.length > 0) {
+          if (faceResults.faceLandmarks.length > 1) {
+            suspicionDelta += 1.5;
+            activeReasons.push(t("multiFace"));
+          }
+
+          const landmarks = faceResults.faceLandmarks[0];
+          nosePos = landmarks[1];
+
+          if (faceResults.faceBlendshapes && faceResults.faceBlendshapes.length > 0) {
+            const shapes = faceResults.faceBlendshapes[0].categories;
+            const jawOpen = shapes.find(s => s.categoryName === "jawOpen")?.score || 0;
+            if (jawOpen > 0.15) mouthMoving = true;
+          }
+
+          drawingUtils.drawConnectors(landmarks, FaceLandmarker.FACE_LANDMARKS_RIGHT_IRIS, { color: "#00f2fe", lineWidth: 2 });
+          drawingUtils.drawConnectors(landmarks, FaceLandmarker.FACE_LANDMARKS_LEFT_IRIS, { color: "#00f2fe", lineWidth: 2 });
+
+          const faceWidth = landmarks[454].x - landmarks[234].x;
+          const noseH = (nosePos.x - landmarks[234].x) / faceWidth;
+          const faceHeight = landmarks[152].y - landmarks[10].y;
+          const noseV = (nosePos.y - landmarks[10].y) / faceHeight;
+
+          const eyeWidth = landmarks[133].x - landmarks[33].x;
+          const irisRatio = (landmarks[468].x - landmarks[33].x) / eyeWidth;
+
+          if (noseH < 0.35 || noseH > 0.65) {
+            faceStatus.textContent = t("headTurned");
+            suspicionDelta += 0.7;
+            lookingAway = true;
+            activeReasons.push(t("headTurned"));
+          } else if (noseV > 0.62) {
+            faceStatus.textContent = t("lookingDown");
+            suspicionDelta += 0.8;
+            lookingAway = true;
+            activeReasons.push(t("lookingDown"));
+          } else if (irisRatio < 0.36 || irisRatio > 0.64) {
+            faceStatus.textContent = t("sideEye");
+            suspicionDelta += 0.6;
+            lookingAway = true;
+            activeReasons.push(t("sideEye"));
+          } else {
+            faceStatus.textContent = t("focused");
+          }
+        } else {
+          faceStatus.textContent = t("faceMissing");
+          suspicionDelta += 1.0;
+          activeReasons.push(t("faceMissing"));
+        }
+
+        if (audio.isSpeaking) {
+          suspicionDelta += (lookingAway || mouthMoving) ? 1.8 : 1.0;
+          activeReasons.unshift(t("speaking"));
+        } else if (audio.isWhispering && (lookingAway || mouthMoving)) {
+          suspicionDelta += 1.2;
+          activeReasons.unshift(t("whispering"));
+        }
+
+        const handResults = handLandmarker.detectForVideo(video, startTimeMs);
+        if (handResults.landmarks && handResults.landmarks.length > 0) {
+          let handAlert = false;
+          for (const hand of handResults.landmarks) {
+            drawingUtils.drawConnectors(hand, HandLandmarker.HAND_CONNECTIONS, { color: "#00e676", lineWidth: 2 });
+            drawingUtils.drawLandmarks(hand, { color: "#ffb703", lineWidth: 1, radius: 3 });
+
+            const wrist = hand[0];
+            const indexTip = hand[8];
+
+            if (nosePos) {
+              const distToFace = Math.hypot(indexTip.x - nosePos.x, indexTip.y - nosePos.y);
+              if (distToFace < 0.18) {
+                handStatus.textContent = t("handFace");
+                suspicionDelta += 0.9;
+                activeReasons.push(t("handFace"));
+                handAlert = true;
               }
-              renderCCTVGrid();
+            }
+
+            if (!handAlert && wrist.y > 0.88) {
+              handStatus.textContent = t("handLow");
+              suspicionDelta += 0.6;
+              activeReasons.push(t("handLow"));
+              handAlert = true;
             }
           }
-        )
-        .subscribe();
+          if (!handAlert) handStatus.textContent = t("handNormal");
+        } else {
+          handStatus.textContent = t("handMissing");
+          suspicionDelta += 0.3;
+        }
+
+        if (frameCount % 5 === 0) {
+          const objResults = objectDetector.detectForVideo(video, startTimeMs);
+          cachedDetections = objResults.detections || [];
+        }
+
+        let prohibitedFound = false;
+        for (const detection of cachedDetections) {
+          const category = detection.categories[0];
+          const label = category.categoryName.toLowerCase();
+          const score = Math.round(category.score * 100);
+
+          if (PROHIBITED_ITEMS.includes(label)) {
+            prohibitedFound = true;
+            const box = detection.boundingBox;
+
+            ctx.strokeStyle = "#ff3b3b";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(box.originX, box.originY, box.width, box.height);
+
+            ctx.save();
+            ctx.scale(-1, 1);
+            ctx.fillStyle = "#ff3b3b";
+            ctx.font = "bold 15px sans-serif";
+            ctx.fillText(
+              `ALERT: ${label.toUpperCase()} (${score}%)`,
+              -(box.originX + box.width),
+              box.originY > 25 ? box.originY - 8 : box.originY + 20
+            );
+            ctx.restore();
+
+            objectStatus.textContent = `${t("objFound")}: ${label.toUpperCase()} (${score}%)`;
+            objectStatus.style.color = "var(--danger)";
+            suspicionDelta += 2.5;
+            activeReasons.unshift(`${t("objFound")}: ${label.toUpperCase()}`);
+          }
+        }
+
+        if (!prohibitedFound) {
+          objectStatus.textContent = t("objClear");
+          objectStatus.style.color = "var(--accent)";
+        }
+
+        if (suspicionDelta === 0) suspicionDelta = -0.5;
+        updateRiskScore(suspicionDelta, activeReasons[0] || "");
+      }
+
+      if (running && !examSubmitted && !desktopFallbackActive) {
+        window.requestAnimationFrame(predictWebcam);
+      }
+    }
+
+    function updateRiskScore(delta, primaryReason) {
+      if (examSubmitted) return;
+      riskScore = Math.max(0, Math.min(100, riskScore + delta));
+      const rounded = Math.round(riskScore);
+      riskFill.style.width = `${rounded}%`;
+
+      if (rounded < 35) {
+        riskFill.style.backgroundColor = "var(--safe)";
+        riskText.textContent = `${rounded}% - ${t("normal")}`;
+        riskText.style.color = "var(--safe)";
+        statusBadge.textContent = desktopFallbackActive ? t("desktopGuardBadge") : t("safeBadge");
+        statusBadge.style.borderColor = desktopFallbackActive ? "var(--warning)" : "var(--safe)";
+        statusBadge.style.color = desktopFallbackActive ? "#fde68a" : "var(--safe)";
+      } else if (rounded < 70) {
+        riskFill.style.backgroundColor = "var(--warning)";
+        riskText.textContent = `${rounded}% - ${t("warning")}`;
+        riskText.style.color = "var(--warning)";
+        statusBadge.textContent = `${t("warning")}: ${primaryReason}`;
+        statusBadge.style.borderColor = "var(--warning)";
+        statusBadge.style.color = "var(--warning)";
+      } else {
+        riskFill.style.backgroundColor = "var(--danger)";
+        riskText.textContent = `${rounded}% - ${t("danger")}`;
+        riskText.style.color = "var(--danger)";
+        statusBadge.textContent = `ALERT: ${primaryReason}`;
+        statusBadge.style.borderColor = "var(--danger)";
+        statusBadge.style.color = "var(--danger)";
+
+        if (primaryReason) {
+          addLog(primaryReason);
+          captureAndStreamSnapshot(primaryReason, false);
+        }
+      }
+    }
+
+    function addLog(reason) {
+      const now = Date.now();
+      if (now - lastLogTime > 3000) {
+        lastLogTime = now;
+        const timeStr = new Date().toLocaleTimeString();
+        if (logBox.innerHTML.includes("No suspicious")) logBox.innerHTML = "";
+        const entry = document.createElement("div");
+        entry.className = "log-item";
+        entry.textContent = `[${timeStr}] ${reason}`;
+        logBox.prepend(entry);
+      }
     }
   </script>
 </body>
