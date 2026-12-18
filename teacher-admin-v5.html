@@ -622,36 +622,7 @@
       <div id="gateGeneratedSchoolBox"></div>
     </div>
 
-    <div id="superAdminPanel" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="font-size: 0.8rem; font-weight: bold; color: #f59e0b;">
-        🛡️ Super Admin Control (Delete Registered Schools)
-      </div>
-      <div id="superAdminLockRow" style="display: flex; gap: 6px;">
-        <input type="password" id="superAdminPinInput" class="input-field" placeholder="Super Admin PIN (e.g. SUPER2026)" style="flex: 1;">
-        <button type="button" id="unlockSuperAdminBtn" class="btn-secondary" style="white-space: nowrap;">Unlock</button>
-      </div>
-      <div id="superAdminActionsRow" style="display: none; flex-direction: column; gap: 6px;">
-        <button type="button" id="deleteSelectedSchoolBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: #f59e0b; color: #fbbf24;">
-          🗑️ Delete Selected School 
-        </button>
-        <button type="button" id="wipeAllSchoolsBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-color: var(--danger); color: var(--danger);">
-          ⚠️ Wipe All Registered Schools 
-        </button>
-      </div>
-      
-        <div id="schoolSuperPinEditor" style="display:flex; flex-direction:column; gap:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.12);">
-          <div style="font-size:0.74rem; color:#fbbf24; font-weight:bold;">
-            🔑 Selected School Super Admin PIN
-          </div>
-          <div id="currentSchoolSuperPinDisplay" style="font-size:0.74rem; color:#cbd5e1;"></div>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="newSchoolSuperPinInput" class="input-field" placeholder="Set custom Super PIN for selected school" style="flex:1;">
-            <button type="button" id="saveSchoolSuperPinBtn" class="btn-secondary" style="white-space:nowrap;">Save PIN</button>
-          </div>
-        </div>
-
-      <div id="superAdminStatusMsg" style="font-size: 0.74rem; color: #94a3b8;"></div>
-    </div>
+    
 
 
     <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
@@ -1240,12 +1211,9 @@
           `;
         }
 
-        const generatedSuperPin = deriveDefaultSuperPin(schoolId, inviteCode);
-        setSchoolSuperPin(schoolId, generatedSuperPin);
-        if (SCHOOLS[schoolId]) SCHOOLS[schoolId].super_admin_pin = generatedSuperPin;
         if (teacherPinInput) teacherPinInput.value = inviteCode;
         if (pinError) pinError.style.display = "none";
-        return { schoolId, cleanedName, inviteCode, superAdminPin: generatedSuperPin };
+        return { schoolId, cleanedName, inviteCode };
       } catch (err) {
         console.error("registerNewSchoolFlow error:", err);
         alert("Error creating school: " + err.message);
