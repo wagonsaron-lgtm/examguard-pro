@@ -593,7 +593,6 @@
           maxlength="20"
           class="input-field"
           style="letter-spacing: 2px; font-weight: bold;"
-          placeholder="e.g. 2026 or KR2026"
         >
         <button type="button" id="togglePinBtn" class="toggle-pin-btn" title="Show / Hide PIN" aria-label="Show or hide PIN">👁️</button>
       </div>
@@ -626,8 +625,6 @@
 
 
     <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-      • Keranio Medhanialem: <code>2026</code> or <code>KR2026</code><br>
-      • Omega School: <code>2026</code> or <code>OM2026</code>
     </div>
   </div>
 
@@ -832,8 +829,6 @@
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
     const DEFAULT_SCHOOLS = {
-      keranio_school: { school_id: "keranio_school", school_name: "Keranio Medhanialem", invite_code: "KR2026", pins: ["2026", "KR2026", "KERANIO-INVITE-2026"] },
-      omega_school: { school_id: "omega_school", school_name: "Omega School", invite_code: "OM2026", pins: ["2026", "OM2026", "OMEGA-INVITE-2026"] }
     };
 
     let SCHOOLS = { ...DEFAULT_SCHOOLS };
