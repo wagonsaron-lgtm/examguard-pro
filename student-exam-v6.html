@@ -1738,5 +1738,265 @@
   document.addEventListener("click",()=>setTimeout(run,120));
 })();
 </script>
+<script id="eg-oneway-stream">
+(function () {
+  if (window.__egOneWayStreamLoaded) return;
+  window.__egOneWayStreamLoaded = true;
+
+  const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  const SNAPSHOT_MS = 8000;
+  const peers = new Map();
+  let localStream = null;
+  let streamMode = "none";
+  let activeChannel = null;
+  let snapshotTimer = null;
+
+  function getClient() {
+    return window.egSupabase || window.supabaseClient || null;
+  }
+
+  function getSchoolCode() {
+    const sel = document.querySelector("select");
+    const badge = document.querySelector("[data-school-code], #schoolCode, #schoolBadge");
+    const raw = (sel && sel.value) || (badge && badge.textContent) || "default-school";
+    return String(raw).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "default-school";
+  }
+
+  function getStudentId() {
+    const inp = document.querySelector('input[name*="student" i], input[id*="student" i], #studentId, #studentName');
+    const val = (inp && inp.value && inp.value.trim()) || sessionStorage.getItem("eg_student_id") || ("stu_" + Math.random().toString(36).slice(2, 8));
+    sessionStorage.setItem("eg_student_id", val);
+    return val;
+  }
+
+  async function captureOneWayMedia() {
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } },
+        audio: true
+      });
+      streamMode = "camera-audio";
+      return cam;
+    } catch (err) {
+      if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+        const screen = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 10, max: 10 } },
+          audio: false
+        });
+        streamMode = "screen-fallback";
+        return screen;
+      }
+      throw err;
+    }
+  }
+
+  async function uploadSnapshot(studentId, schoolCode) {
+    const client = getClient();
+    if (!client || !client.storage || !localStream) return;
+    const track = localStream.getVideoTracks()[0];
+    if (!track || track.readyState !== "live") return;
+
+    const vid = document.createElement("video");
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.srcObject = new MediaStream([track]);
+    await vid.play().catch(() => {});
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 270;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const path = `${schoolCode}/${studentId}/${Date.now()}_${streamMode}.jpg`;
+      await client.storage.from("exam-evidence").upload(path, blob, {
+        contentType: "image/jpeg",
+        upsert: false
+      }).catch(() => {});
+    }, "image/jpeg", 0.55);
+  }
+
+  async function createStudentOffer(teacherId, studentId) {
+    if (!activeChannel || !localStream) return;
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    peers.set(teacherId, pc);
+
+    localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
+
+    pc.onicecandidate = (e) => {
+      if (e.candidate && activeChannel) {
+        activeChannel.send({
+          type: "broadcast",
+          event: "ice",
+          payload: { fromRole: "student", studentId, targetTeacherId: teacherId, candidate: e.candidate }
+        });
+      }
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    activeChannel.send({
+      type: "broadcast",
+      event: "offer",
+      payload: { studentId, targetTeacherId: teacherId, mode: streamMode, sdp: offer }
+    });
+  }
+
+  async function startStudentOneWayStream() {
+    const client = getClient();
+    const schoolCode = getSchoolCode();
+    const studentId = getStudentId();
+
+    localStream = await captureOneWayMedia();
+
+    // Strict privacy rule: never render remote/teacher media on the student page
+    document.querySelectorAll("audio[data-eg-teacher], video[data-eg-teacher]").forEach((el) => el.remove());
+
+    if (client && typeof client.channel === "function") {
+      activeChannel = client.channel(`exam-stream:${schoolCode}`, {
+        config: { broadcast: { self: false } }
+      });
+
+      activeChannel
+        .on("broadcast", { event: "teacher-ready" }, ({ payload }) => {
+          if (payload && payload.teacherId) createStudentOffer(payload.teacherId, studentId);
+        })
+        .on("broadcast", { event: "answer" }, async ({ payload }) => {
+          if (!payload || payload.targetStudentId !== studentId) return;
+          const pc = peers.get(payload.teacherId);
+          if (pc && payload.sdp) await pc.setRemoteDescription(payload.sdp).catch(() => {});
+        })
+        .on("broadcast", { event: "ice" }, async ({ payload }) => {
+          if (!payload || payload.fromRole !== "teacher" || payload.targetStudentId !== studentId) return;
+          const pc = peers.get(payload.teacherId);
+          if (pc && payload.candidate) await pc.addIceCandidate(payload.candidate).catch(() => {});
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            activeChannel.send({
+              type: "broadcast",
+              event: "student-ready",
+              payload: { studentId, schoolCode, mode: streamMode, ts: Date.now() }
+            });
+          }
+        });
+    }
+
+    clearInterval(snapshotTimer);
+    snapshotTimer = setInterval(() => uploadSnapshot(studentId, schoolCode), SNAPSHOT_MS);
+    window.dispatchEvent(new CustomEvent("eg:stream-started", { detail: { studentId, schoolCode, mode: streamMode } }));
+  }
+
+  function ensureTeacherWall() {
+    let wall = document.getElementById("eg-teacher-live-wall");
+    if (!wall) {
+      wall = document.createElement("section");
+      wall.id = "eg-teacher-live-wall";
+      wall.style.cssText = "margin:24px 0;padding:16px;border-radius:14px;background:rgba(15,23,42,0.82);border:1px solid rgba(148,163,184,0.22);";
+      wall.innerHTML = '<h3 style="margin:0 0 12px;color:#f8fafc;font-size:16px;">Live Student Streams (One-Way)</h3><div id="eg-stream-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;"></div>';
+      const footer = document.getElementById("eg-dev-footer");
+      (footer ? footer.parentNode : document.body).insertBefore(wall, footer || null);
+    }
+    return document.getElementById("eg-stream-grid");
+  }
+
+  function upsertTeacherTile(studentId, mode) {
+    const grid = ensureTeacherWall();
+    let card = document.getElementById("eg-tile-" + studentId);
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "eg-tile-" + studentId;
+      card.style.cssText = "padding:10px;border-radius:10px;background:#020617;border:1px solid rgba(148,163,184,0.2);";
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:#e2e8f0;">
+          <strong>${studentId}</strong>
+          <span data-role="badge" style="padding:2px 6px;border-radius:6px;background:#1e293b;color:#7dd3fc;">${mode || "LIVE"}</span>
+        </div>
+        <video autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;"></video>
+        <button type="button" data-role="unmute" style="margin-top:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Unmute Audio</button>
+      `;
+      const btn = card.querySelector('[data-role="unmute"]');
+      const vid = card.querySelector("video");
+      btn.addEventListener("click", () => {
+        vid.muted = !vid.muted;
+        btn.textContent = vid.muted ? "Unmute Audio" : "Mute Audio";
+      });
+      grid.appendChild(card);
+    }
+    const badge = card.querySelector('[data-role="badge"]');
+    if (badge && mode) badge.textContent = mode.toUpperCase();
+    return card.querySelector("video");
+  }
+
+  function startTeacherReceiver() {
+    const client = getClient();
+    if (!client || typeof client.channel !== "function") return;
+    const schoolCode = getSchoolCode();
+    const teacherId = "tch_" + (sessionStorage.getItem("eg_teacher_id") || (sessionStorage.setItem("eg_teacher_id", Math.random().toString(36).slice(2, 8)), sessionStorage.getItem("eg_teacher_id")));
+    const teacherPeers = new Map();
+    ensureTeacherWall();
+
+    const ch = client.channel(`exam-stream:${schoolCode}`, { config: { broadcast: { self: false } } });
+    ch.on("broadcast", { event: "student-ready" }, ({ payload }) => {
+      if (payload && payload.studentId) upsertTeacherTile(payload.studentId, payload.mode);
+    })
+      .on("broadcast", { event: "offer" }, async ({ payload }) => {
+        if (!payload || (payload.targetTeacherId && payload.targetTeacherId !== teacherId)) return;
+        const { studentId, mode, sdp } = payload;
+        const videoEl = upsertTeacherTile(studentId, mode);
+        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+        teacherPeers.set(studentId, pc);
+
+        pc.ontrack = (event) => {
+          if (event.streams && event.streams[0]) videoEl.srcObject = event.streams[0];
+        };
+        pc.onicecandidate = (e) => {
+          if (e.candidate) {
+            ch.send({
+              type: "broadcast",
+              event: "ice",
+              payload: { fromRole: "teacher", teacherId, targetStudentId: studentId, candidate: e.candidate }
+            });
+          }
+        };
+
+        await pc.setRemoteDescription(sdp);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        ch.send({
+          type: "broadcast",
+          event: "answer",
+          payload: { teacherId, targetStudentId: studentId, sdp: answer }
+        });
+      })
+      .on("broadcast", { event: "ice" }, async ({ payload }) => {
+        if (!payload || payload.fromRole !== "student") return;
+        const pc = teacherPeers.get(payload.studentId);
+        if (pc && payload.candidate) await pc.addIceCandidate(payload.candidate).catch(() => {});
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          ch.send({ type: "broadcast", event: "teacher-ready", payload: { teacherId, schoolCode } });
+        }
+      });
+  }
+
+  window.EGStream = { startStudentOneWayStream, startTeacherReceiver };
+
+  const path = location.pathname.toLowerCase();
+  if (path.includes("teacher") || document.getElementById("teacherPortal") || /teacher/i.test(document.title)) {
+    window.addEventListener("DOMContentLoaded", () => setTimeout(startTeacherReceiver, 600));
+  } else if (path.includes("student") || /student/i.test(document.title)) {
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (btn && /start exam|monitor/i.test(btn.textContent || "")) {
+        startStudentOneWayStream().catch((err) => console.warn("Stream init:", err));
+      }
+    });
+  }
+})();
+</script>
 </body>
 </html>
