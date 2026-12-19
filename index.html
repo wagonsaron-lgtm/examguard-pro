@@ -141,5 +141,36 @@
       document.getElementById("teaSub").textContent = t.teaSub;
     });
   </script>
+<section id="eg-system-showcase" style="max-width:1040px;margin:28px auto 0;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
+  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
+    <h3 data-eg-i18n="stTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Students</h3>
+    <p data-eg-i18n="stBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Locked PDF/MCQ exams, one-way camera &amp; mic monitoring (teachers never appear on your screen), and automatic screen-guard fallback without camera.</p>
+  </div>
+  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
+    <h3 data-eg-i18n="tcTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Teachers</h3>
+    <p data-eg-i18n="tcBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Live one-way student AV/screen wall, instant submission alerts, PDF answer keys, and school-isolated control rooms.</p>
+  </div>
+  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
+    <h3 data-eg-i18n="sysTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Examination Systems</h3>
+    <p data-eg-i18n="sysBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Multi-tenant isolation, low-overhead browser proctoring without heavy desktop lock software, auditable logs, and EN/AM support.</p>
+  </div>
+</section>
+<footer id="eg-dev-footer" style="margin-top:32px;padding:18px 20px;border-top:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.82);color:#cbd5e1;font-size:13px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
+  <div><strong style="color:#f8fafc;">ExamGuard Pro</strong> — <span data-eg-i18n="devTeam">Dev Team</span></div>
+  <div style="display:flex;flex-wrap:wrap;gap:14px;">
+    <a href="https://instagram.com/Leoroyal_27" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Instagram (@Leoroyal_27)</a>
+    <a href="https://t.me/boyof19" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Telegram (@boyof19)</a>
+    <a href="https://tiktok.com/@stylesphere.et" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">TikTok (@stylesphere.et)</a>
+    <a href="tel:+251712241203" style="color:#86efac;text-decoration:none;">+251 712 241 203</a>
+  </div>
+</footer>
+<script id="eg-footer-i18n">
+(function(){
+  const am={devTeam:"የልማት ቡድን",stTitle:"ለተማሪዎች",stBody:"የተቆለፈ የPDF/MCQ ፈተና፣ የአንድ-መንገድ ካሜራ እና ማይክ ክትትል (መምህራን በስክሪንዎ ላይ አይታዩም)፣ ካሜራ ከሌለ አውቶማቲክ የስክሪን ጥበቃ።",tcTitle:"ለመምህራን",tcBody:"ቀጥታ የተማሪ AV/ስክሪን ግድግዳ፣ ፈጣን የማስረከቢያ ማሳወቂያ፣ የPDF መልስ ቁልፍ እና ለእያንዳንዱ ትምህርት ቤት የተለየ ክፍል።",sysTitle:"ለአጠቃላይ የፈተና ስርዓት",sysBody:"የትምህርት ቤቶች መረጃ መለያየት፣ ከባድ ሶፍትዌር የማይጠይቅ ቀላል ክትትል፣ ሊመረመር የሚችል ሎግ እና የEN/AM ድጋፍ።"};
+  const run=()=>{const lang=document.documentElement.dataset.egLang||(document.body.textContent.includes("የፈተና")?"am":"en");if(lang!=="am")return;document.querySelectorAll("[data-eg-i18n]").forEach(e=>{const k=e.dataset.egI18n;if(am[k])e.textContent=am[k];});};
+  window.addEventListener("DOMContentLoaded",()=>setTimeout(run,250));
+  document.addEventListener("click",()=>setTimeout(run,120));
+})();
+</script>
 </body>
 </html>
