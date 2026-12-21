@@ -1,176 +1,385 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-eg-lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ExamGuard Pro — Portal</title>
-  <style>
-    :root {
-      --bg: #070d14;
-      --panel: rgba(15, 25, 40, 0.78);
-      --border: rgba(148, 163, 184, 0.22);
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #22c55e;
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExamGuard Pro</title>
+<style>
+  :root {
+    --bg: #070d14;
+    --card: rgba(14, 22, 34, .76);
+    --line: rgba(255, 255, 255, .09);
+    --text: #e8eef6;
+    --muted: #94a6bc;
+    --cyan: #38d6ff;
+    --green: #34e6a1;
+    --blue: #3b82f6;
+    --radius: 18px;
+    --font: "Nyala", "Noto Sans Ethiopic", "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+
+  body {
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 36px;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  .bg-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: .28;
+    z-index: -1;
+    animation: drift 20s ease-in-out infinite alternate;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .orb-1 { width: 400px; height: 400px; background: #0e7490; top: -120px; left: -120px; }
+  .orb-2 { width: 360px; height: 360px; background: #059669; bottom: -140px; right: -100px; animation-delay: -7s; }
+  .orb-3 { width: 250px; height: 250px; background: #2563eb; top: 42%; left: 56%; animation-delay: -12s; }
+
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(32px, 24px, 0) scale(1.08); }
+  }
+
+  .hero {
+    width: 100%;
+    max-width: 540px;
+    margin-top: clamp(16px, 5vh, 52px);
+    padding: clamp(22px, 5vw, 34px);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .72);
+    animation: rise .7s cubic-bezier(.2, .7, .2, 1) both;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--cyan), var(--green), var(--cyan));
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shine 5s linear infinite;
+  }
+
+  @keyframes shine {
+    to { background-position: 200% center; }
+  }
+
+  .lang-btn {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: background .2s, transform .2s, border-color .2s;
+  }
+  .lang-btn:hover { background: rgba(255, 255, 255, .14); transform: translateY(-1px); border-color: rgba(255,255,255,.24); }
+  .lang-btn:active { transform: scale(.96); }
+
+  h1 {
+    margin-top: 22px;
+    font-size: clamp(26px, 6vw, 32px);
+    line-height: 1.22;
+    font-weight: 700;
+  }
+
+  .sub {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .portals {
+    margin-top: 26px;
+    display: grid;
+    gap: 14px;
+  }
+
+  .portal {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    text-decoration: none;
+    color: var(--text);
+    overflow: hidden;
+    isolation: isolate;
+    transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+  }
+  .portal.student { background: linear-gradient(135deg, rgba(52,230,161,.16), rgba(52,230,161,.04)); }
+  .portal.teacher { background: linear-gradient(135deg, rgba(56,214,255,.16), rgba(59,130,246,.05)); }
+
+  .portal::before {
+    content: "";
+    position: absolute;
+    top: 0; left: -75%;
+    width: 50%; height: 100%;
+    background: linear-gradient(105deg, transparent, rgba(255,255,255,.14), transparent);
+    transform: skewX(-20deg);
+    z-index: -1;
+    transition: left .65s ease;
+  }
+  .portal:hover::before { left: 130%; }
+  .portal:hover { transform: translateY(-3px); box-shadow: 0 16px 40px -14px rgba(56, 214, 255, .32); }
+  .portal.student:hover { border-color: rgba(52,230,161,.5); }
+  .portal.teacher:hover { border-color: rgba(56,214,255,.5); }
+  .portal:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+  .portal-text strong { display: block; font-size: 17px; font-weight: 700; }
+  .portal-text small  { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+
+  .arrow {
+    flex-shrink: 0;
+    width: 36px; height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(255,255,255,.08);
+    font-size: 18px;
+    transition: transform .25s, background .25s;
+  }
+  .portal:hover .arrow { transform: translateX(4px); background: rgba(255,255,255,.18); }
+
+  #eg-system-showcase.features {
+    width: 100%;
+    max-width: 1040px;
+    margin-top: 34px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+  }
+
+  .feature {
+    padding: 22px;
+    border-radius: var(--radius);
+    background: rgba(255,255,255,.03);
+    border: 1px solid var(--line);
+    transition: transform .25s, border-color .25s, background .25s;
+  }
+  .feature:hover {
+    transform: translateY(-3px);
+    border-color: rgba(56,214,255,.35);
+    background: rgba(56,214,255,.04);
+  }
+
+  .feature .icon {
+    width: 40px; height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    font-size: 20px;
+    margin-bottom: 14px;
+    background: rgba(56,214,255,.12);
+  }
+  .feature:nth-child(2) .icon { background: rgba(52,230,161,.12); }
+  .feature:nth-child(3) .icon { background: rgba(139,92,246,.14); }
+
+  .feature h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .feature p  { font-size: 14px; line-height: 1.7; color: var(--muted); }
+
+  #eg-dev-footer {
+    margin-top: 36px;
+    width: 100%;
+    max-width: 920px;
+    padding: 16px 20px;
+    text-align: center;
+    border-radius: 14px;
+    background: rgba(255,255,255,.035);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 2;
+  }
+  #eg-dev-footer strong { color: var(--text); }
+  #eg-dev-footer a {
+    color: var(--cyan);
+    text-decoration: none;
+    margin: 0 6px;
+    white-space: nowrap;
+  }
+  #eg-dev-footer a:hover { color: var(--green); }
+
+  @media (max-width: 480px) {
+    body { padding: 16px 12px 26px; }
+    .portal { padding: 16px; }
+    .portal-text strong { font-size: 16px; }
+    #eg-dev-footer { font-size: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
-        radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.12), transparent 45%),
-        var(--bg);
-    }
-    .card {
-      width: 100%;
-      max-width: 520px;
-      background: var(--panel);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 32px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
-    .top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .badge {
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--accent);
-      font-weight: 700;
-    }
-    .lang-btn {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    h1 { font-size: 26px; margin-bottom: 8px; }
-    p { color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 24px; }
-    .actions { display: grid; gap: 12px; }
-    a.btn {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      text-decoration: none;
-      padding: 16px 18px;
-      border-radius: 14px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-    a.btn:hover { transform: translateY(-1px); border-color: var(--accent); }
-    a.student { background: rgba(34, 197, 94, 0.14); color: #dcfce7; }
-    a.teacher { background: rgba(56, 189, 248, 0.14); color: #e0f2fe; }
-    .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
-  </style>
+  }
+</style>
 </head>
 <body>
-  <main class="card">
-    <div class="top">
-      <span class="badge">ExamGuard Pro</span>
-      <button id="langToggle" class="lang-btn" type="button">አማርኛ</button>
+
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <main class="hero">
+    <div class="hero-top">
+      <span class="brand">ExamGuard Pro</span>
+      <button id="eg-lang-toggle" class="lang-btn" type="button">አማርኛ</button>
     </div>
-    <h1 id="title">Choose Your Portal</h1>
-    <p id="desc">Select Student Exam Portal to take a proctored exam, or Teacher Control Room to manage schools, exams, and CCTV logs.</p>
-    <div class="actions">
-      <a class="btn student" href="./student-dashboard">
-        <span>
-          <div id="stuLabel">Student Portal</div>
-          <div class="sub" id="stuSub">Take exam &amp; camera proctoring</div>
+
+    <h1 data-i18n="title">Choose Your Portal</h1>
+    <p class="sub" data-i18n="subtitle">
+      Select Student Exam Portal to take a proctored exam, or Teacher Control Room
+      to manage schools, exams, and CCTV logs.
+    </p>
+
+    <nav class="portals">
+      <a class="portal student" href="/student-dashboard">
+        <span class="portal-text">
+          <strong data-i18n="studentTitle">Student Portal</strong>
+          <small data-i18n="studentSub">Take exam &amp; camera proctoring</small>
         </span>
-        <span>&rarr;</span>
+        <span class="arrow">→</span>
       </a>
-      <a class="btn teacher" href="./teacher-dashboard">
-        <span>
-          <div id="teaLabel">Teacher Portal</div>
-          <div class="sub" id="teaSub">Admin, PDF builder &amp; live CCTV</div>
+
+      <a class="portal teacher" href="/teacher-dashboard">
+        <span class="portal-text">
+          <strong data-i18n="teacherTitle">Teacher Portal</strong>
+          <small data-i18n="teacherSub">Admin, PDF builder &amp; live CCTV</small>
         </span>
-        <span>&rarr;</span>
+        <span class="arrow">→</span>
       </a>
-    </div>
+    </nav>
   </main>
-  <script>
-    const btn = document.getElementById("langToggle");
-    let am = false;
-    const copy = {
+
+  <section id="eg-system-showcase" class="features">
+    <article class="feature">
+      <div class="icon">🎓</div>
+      <h3 data-i18n="stTitle">For Students</h3>
+      <p data-i18n="stBody">Locked PDF/MCQ exams, one-way camera &amp; mic monitoring (teachers never appear on your screen), and automatic screen-guard fallback without camera.</p>
+    </article>
+
+    <article class="feature">
+      <div class="icon">📋</div>
+      <h3 data-i18n="tcTitle">For Teachers</h3>
+      <p data-i18n="tcBody">Live one-way student AV/screen wall, instant submission alerts, PDF answer keys, and school-isolated control rooms.</p>
+    </article>
+
+    <article class="feature">
+      <div class="icon">🛡️</div>
+      <h3 data-i18n="sysTitle">For Examination Systems</h3>
+      <p data-i18n="sysBody">Multi-tenant school isolation, low-overhead browser proctoring without heavy desktop lock software, auditable logs, and EN/AM support.</p>
+    </article>
+  </section>
+
+  <footer id="eg-dev-footer">
+    <strong>ExamGuard Pro</strong> — <span data-i18n="devTeam">Dev Team</span>
+    <a href="https://instagram.com/Leoroyal_27" target="_blank" rel="noopener">Instagram (@Leoroyal_27)</a>
+    <a href="https://t.me/boyof19" target="_blank" rel="noopener">Telegram (@boyof19)</a>
+    <a href="https://tiktok.com/@stylesphere.et" target="_blank" rel="noopener">TikTok (@stylesphere.et)</a>
+    <a href="tel:+251712241203">+251 712 241 203</a>
+  </footer>
+
+  <script id="eg-footer-i18n">
+  (function () {
+    const COPY = {
       en: {
-        toggle: "አማርኛ",
+        btn: "አማርኛ",
         title: "Choose Your Portal",
-        desc: "Select Student Exam Portal to take a proctored exam, or Teacher Control Room to manage schools, exams, and CCTV logs.",
-        stuLabel: "Student Portal",
-        stuSub: "Take exam & camera proctoring",
-        teaLabel: "Teacher Portal",
-        teaSub: "Admin, PDF builder & live CCTV"
+        subtitle: "Select Student Exam Portal to take a proctored exam, or Teacher Control Room to manage schools, exams, and CCTV logs.",
+        studentTitle: "Student Portal",
+        studentSub: "Take exam & camera proctoring",
+        teacherTitle: "Teacher Portal",
+        teacherSub: "Admin, PDF builder & live CCTV",
+        stTitle: "For Students",
+        stBody: "Locked PDF/MCQ exams, one-way camera & mic monitoring (teachers never appear on your screen), and automatic screen-guard fallback without camera.",
+        tcTitle: "For Teachers",
+        tcBody: "Live one-way student AV/screen wall, instant submission alerts, PDF answer keys, and school-isolated control rooms.",
+        sysTitle: "For Examination Systems",
+        sysBody: "Multi-tenant school isolation, low-overhead browser proctoring without heavy desktop lock software, auditable logs, and EN/AM support.",
+        devTeam: "Dev Team"
       },
       am: {
-        toggle: "English",
+        btn: "English",
         title: "ፖርታልዎን ይምረጡ",
-        desc: "ፈተና ለመውሰድ የተማሪ ፖርታልን ይምረጡ፤ ትምህርት ቤት፣ ፈተና እና CCTV ለመቆጣጠር የአስተማሪ ፖርታልን ይጠቀሙ።",
-        stuLabel: "የተማሪ ፖርታል",
-        stuSub: "ፈተና መውሰድ እና የካሜራ ክትትል",
-        teaLabel: "የአስተማሪ ፖርታል",
-        teaSub: "አስተዳደር፣ PDF ፈተና ሰሪ እና CCTV"
+        subtitle: "የተቆጣጠረ ፈተና ለመውሰድ የተማሪ ፖርታልን፣ ወይም ትምህርት ቤቶችን፣ ፈተናዎችን እና CCTV ሎጎችን ለማስተዳደር የመምህር መቆጣጠሪያ ክፍልን ይምረጡ።",
+        studentTitle: "የተማሪ ፖርታል",
+        studentSub: "ፈተና መውሰድ እና የካሜራ ክትትል",
+        teacherTitle: "የመምህር ፖርታል",
+        teacherSub: "አስተዳደር፣ PDF ገንቢ እና ቀጥታ CCTV",
+        stTitle: "ለተማሪዎች",
+        stBody: "የተቆለፈ የPDF/MCQ ፈተና፣ የአንድ-መንገድ ካሜራ እና ማይክ ክትትል (መምህራን በስክሪንዎ ላይ በፍጹም አይታዩም)፣ ካሜራ ከሌለ አውቶማቲክ የስክሪን ጥበቃ።",
+        tcTitle: "ለመምህራን",
+        tcBody: "ቀጥታ የተማሪ AV/ስክሪን ግድግዳ፣ ፈጣን የፈተና ማስረከቢያ ማሳወቂያ፣ የPDF መልስ ቁልፍ እና ለእያንዳንዱ ትምህርት ቤት የተለየ ክፍል።",
+        sysTitle: "ለአጠቃላይ የፈተና ስርዓት",
+        sysBody: "የትምህርት ቤቶች መረጃ መለያየት፣ ከባድ ሶፍትዌር የማይጠይቅ ቀላል ክትትል፣ ሊመረመር የሚችል ሎግ እና የEN/AM ድጋፍ።",
+        devTeam: "የልማት ቡድን"
       }
     };
-    btn.addEventListener("click", () => {
-      am = !am;
-      const t = am ? copy.am : copy.en;
-      document.documentElement.lang = am ? "am" : "en";
-      btn.textContent = t.toggle;
-      document.getElementById("title").textContent = t.title;
-      document.getElementById("desc").textContent = t.desc;
-      document.getElementById("stuLabel").textContent = t.stuLabel;
-      document.getElementById("stuSub").textContent = t.stuSub;
-      document.getElementById("teaLabel").textContent = t.teaLabel;
-      document.getElementById("teaSub").textContent = t.teaSub;
-    });
+
+    const btn = document.getElementById("eg-lang-toggle");
+    function setLang(lang) {
+      const next = lang === "am" ? "am" : "en";
+      document.documentElement.lang = next;
+      document.documentElement.dataset.egLang = next;
+      const dict = COPY[next];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+      if (btn) btn.textContent = dict.btn;
+      try { localStorage.setItem("eg_lang", next); } catch (_) {}
+    }
+
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const cur = document.documentElement.dataset.egLang || "en";
+        setLang(cur === "en" ? "am" : "en");
+      });
+    }
+
+    let saved = "en";
+    try { saved = localStorage.getItem("eg_lang") || "en"; } catch (_) {}
+    setLang(saved);
+  })();
   </script>
-<section id="eg-system-showcase" style="max-width:1040px;margin:28px auto 0;padding:0 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
-  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
-    <h3 data-eg-i18n="stTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Students</h3>
-    <p data-eg-i18n="stBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Locked PDF/MCQ exams, one-way camera &amp; mic monitoring (teachers never appear on your screen), and automatic screen-guard fallback without camera.</p>
-  </div>
-  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
-    <h3 data-eg-i18n="tcTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Teachers</h3>
-    <p data-eg-i18n="tcBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Live one-way student AV/screen wall, instant submission alerts, PDF answer keys, and school-isolated control rooms.</p>
-  </div>
-  <div style="padding:18px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);">
-    <h3 data-eg-i18n="sysTitle" style="margin:0 0 8px;color:#f8fafc;font-size:16px;">For Examination Systems</h3>
-    <p data-eg-i18n="sysBody" style="margin:0;color:#cbd5e1;line-height:1.55;">Multi-tenant isolation, low-overhead browser proctoring without heavy desktop lock software, auditable logs, and EN/AM support.</p>
-  </div>
-</section>
-<footer id="eg-dev-footer" style="margin-top:32px;padding:18px 20px;border-top:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.82);color:#cbd5e1;font-size:13px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-  <div><strong style="color:#f8fafc;">ExamGuard Pro</strong> — <span data-eg-i18n="devTeam">Dev Team</span></div>
-  <div style="display:flex;flex-wrap:wrap;gap:14px;">
-    <a href="https://instagram.com/Leoroyal_27" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Instagram (@Leoroyal_27)</a>
-    <a href="https://t.me/boyof19" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Telegram (@boyof19)</a>
-    <a href="https://tiktok.com/@stylesphere.et" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">TikTok (@stylesphere.et)</a>
-    <a href="tel:+251712241203" style="color:#86efac;text-decoration:none;">+251 712 241 203</a>
-  </div>
-</footer>
-<script id="eg-footer-i18n">
-(function(){
-  const am={devTeam:"የልማት ቡድን",stTitle:"ለተማሪዎች",stBody:"የተቆለፈ የPDF/MCQ ፈተና፣ የአንድ-መንገድ ካሜራ እና ማይክ ክትትል (መምህራን በስክሪንዎ ላይ አይታዩም)፣ ካሜራ ከሌለ አውቶማቲክ የስክሪን ጥበቃ።",tcTitle:"ለመምህራን",tcBody:"ቀጥታ የተማሪ AV/ስክሪን ግድግዳ፣ ፈጣን የማስረከቢያ ማሳወቂያ፣ የPDF መልስ ቁልፍ እና ለእያንዳንዱ ትምህርት ቤት የተለየ ክፍል።",sysTitle:"ለአጠቃላይ የፈተና ስርዓት",sysBody:"የትምህርት ቤቶች መረጃ መለያየት፣ ከባድ ሶፍትዌር የማይጠይቅ ቀላል ክትትል፣ ሊመረመር የሚችል ሎግ እና የEN/AM ድጋፍ።"};
-  const run=()=>{const lang=document.documentElement.dataset.egLang||(document.body.textContent.includes("የፈተና")?"am":"en");if(lang!=="am")return;document.querySelectorAll("[data-eg-i18n]").forEach(e=>{const k=e.dataset.egI18n;if(am[k])e.textContent=am[k];});};
-  window.addEventListener("DOMContentLoaded",()=>setTimeout(run,250));
-  document.addEventListener("click",()=>setTimeout(run,120));
-})();
-</script>
 </body>
 </html>
