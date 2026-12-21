@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1020">
+  <meta name="description" content="ExamGuard Pro — a modern examination and invigilation dashboard.">
+  <title>ExamGuard Pro — Teacher Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090f1d;
+      --surface: #101a2c;
+      --surface-2: #142139;
+      --surface-3: #1a2943;
+      --border: rgba(165, 190, 232, .12);
+      --border-strong: rgba(165, 190, 232, .2);
+      --text: #edf4ff;
+      --muted: #91a2bd;
+      --muted-2: #6f819e;
+      --blue: #5a8cff;
+      --blue-2: #3975f6;
+      --cyan: #42d6e8;
+      --green: #42d6a0;
+      --amber: #f4b85b;
+      --red: #ff7186;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .28);
+      --radius: 18px;
+      --sidebar-width: 252px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--bg); scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; color: var(--text); background: radial-gradient(ellipse at 72% -15%, rgba(42, 91, 186, .2), transparent 38%), var(--bg); }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    .app-shell { min-height: 100vh; }
+    .sidebar {
+      position: fixed; z-index: 30; inset: 0 auto 0 0; width: var(--sidebar-width); padding: 25px 17px 18px;
+      display: flex; flex-direction: column; background: rgba(12, 20, 36, .94); border-right: 1px solid var(--border);
+      backdrop-filter: blur(18px); transition: transform .25s ease, width .25s ease;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 9px 29px; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(145deg, #6a9dff, #3567e9 72%); box-shadow: 0 9px 24px rgba(59, 112, 245, .32); }
+    .brand-mark svg { width: 24px; height: 24px; }
+    .brand-name { font-size: 16px; line-height: 1.05; font-weight: 800; letter-spacing: -.55px; }
+    .brand-name span { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; letter-spacing: 2.3px; font-weight: 700; }
+    .workspace-label { padding: 0 11px 11px; color: #62738f; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-link { width: 100%; display: flex; align-items: center; gap: 13px; padding: 11px 12px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: #91a2bd; text-align: left; cursor: pointer; transition: .2s ease; }
+    .nav-link svg { width: 18px; height: 18px; flex: 0 0 auto; opacity: .88; }
+    .nav-link span { font-size: 12px; font-weight: 650; }
+    .nav-link:hover { background: rgba(255,255,255,.045); color: var(--text); }
+    .nav-link.active { color: #eef4ff; background: linear-gradient(90deg, rgba(79, 133, 255, .2), rgba(79, 133, 255, .07)); border-color: rgba(100, 149, 255, .2); box-shadow: inset 3px 0 0 #6293ff; }
+    .nav-link.active svg { color: #77a5ff; }
+    .nav-count { margin-left: auto; min-width: 22px; padding: 3px 6px; border-radius: 7px; background: rgba(255,255,255,.07); color: #b6c5dc; font-size: 10px; text-align: center; }
+    .sidebar-spacer { flex: 1; }
+    .plan-card { margin: 18px 3px 15px; padding: 15px; overflow: hidden; border: 1px solid rgba(97, 145, 255, .2); border-radius: 15px; background: radial-gradient(circle at 100% 0, rgba(67, 117, 235, .22), transparent 58%), #111f37; }
+    .plan-card .plan-eyebrow { color: #8eb2ff; font-size: 9px; letter-spacing: 1.5px; font-weight: 800; text-transform: uppercase; }
+    .plan-card strong { display: block; margin: 7px 0 5px; font-size: 13px; }
+    .plan-card p { margin: 0 0 12px; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .plan-card button { width: 100%; border: 1px solid rgba(126, 165, 255, .25); border-radius: 9px; padding: 8px; background: rgba(84, 133, 245, .15); color: #c8d9ff; font-size: 10px; font-weight: 750; cursor: pointer; }
+    .profile { display: flex; align-items: center; gap: 10px; padding: 14px 5px 0; border-top: 1px solid var(--border); }
+    .avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 11px; background: linear-gradient(145deg, #4e6e9f, #283b5d); color: #e6f0ff; font-size: 11px; font-weight: 800; }
+    .profile-info { min-width: 0; flex: 1; }
+    .profile-info strong { display: block; overflow: hidden; color: #dce7f8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .profile-info span { display: block; margin-top: 3px; color: var(--muted-2); font-size: 9px; }
+    .icon-button { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 11px; background: rgba(255,255,255,.025); color: #a9bad3; cursor: pointer; transition: .2s ease; }
+    .icon-button:hover { border-color: var(--border-strong); background: rgba(255,255,255,.07); color: #fff; }
+    .icon-button svg { width: 16px; height: 16px; }
+
+    .main { min-height: 100vh; margin-left: var(--sidebar-width); transition: margin-left .25s ease; }
+    .topbar { height: 76px; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 36px; border-bottom: 1px solid var(--border); background: rgba(9, 15, 29, .78); backdrop-filter: blur(18px); }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 13px; }
+    .breadcrumbs { color: var(--muted-2); font-size: 11px; }
+    .breadcrumbs strong { color: #dce7f7; font-weight: 650; }
+    .env-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid rgba(66, 214, 160, .2); border-radius: 7px; background: rgba(66, 214, 160, .07); color: #7de0b9; font-size: 9px; font-weight: 800; letter-spacing: .8px; }
+    .env-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px var(--green); }
+    .search-box { width: min(245px, 25vw); display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.025); color: var(--muted-2); }
+    .search-box svg { width: 15px; height: 15px; flex: 0 0 auto; }
+    .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 10px; }
+    .search-box input::placeholder { color: #71819c; }
+    .shortcut { padding: 3px 5px; border: 1px solid var(--border); border-radius: 5px; color: #7486a3; font-size: 9px; white-space: nowrap; }
+    .notification { position: relative; }
+    .notification::after { content: ""; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; border: 1px solid var(--bg); border-radius: 50%; background: var(--red); }
+    .menu-toggle { display: none; }
+
+    .content { width: min(1500px, 100%); margin: 0 auto; padding: 34px 36px 42px; }
+    .demo-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 25px; padding: 10px 13px; border: 1px solid rgba(244, 184, 91, .19); border-radius: 11px; background: rgba(244, 184, 91, .055); color: #d9bd8b; font-size: 10px; line-height: 1.5; }
+    .demo-banner svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--amber); }
+    .demo-banner strong { color: #f0d4a5; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 26px; }
+    .eyebrow { margin: 0 0 8px; color: #7897ca; font-size: 9px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+    h1 { margin: 0; color: #f1f6ff; font-size: clamp(25px, 3vw, 34px); font-weight: 750; letter-spacing: -1.25px; }
+    .subheading { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .heading-actions { display: flex; gap: 9px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: rgba(255,255,255,.035); color: #c8d5e9; font-size: 10px; font-weight: 750; cursor: pointer; transition: .2s ease; white-space: nowrap; }
+    .btn:hover { background: rgba(255,255,255,.08); border-color: rgba(164, 190, 232, .32); }
+    .btn svg { width: 14px; height: 14px; }
+    .btn-primary { border-color: transparent; background: linear-gradient(135deg, #6598ff, #3972ed); color: #fff; box-shadow: 0 8px 22px rgba(57, 114, 237, .23); }
+    .btn-primary:hover { border-color: transparent; background: linear-gradient(135deg, #79a7ff, #4b82f6); box-shadow: 0 10px 26px rgba(57, 114, 237, .34); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .stat-card { position: relative; min-height: 130px; padding: 17px 18px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: linear-gradient(145deg, rgba(21, 34, 56, .96), rgba(15, 25, 43, .96)); box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+    .stat-card::after { content: ""; position: absolute; top: -40px; right: -30px; width: 120px; height: 120px; border-radius: 50%; background: var(--glow, rgba(90,140,255,.13)); filter: blur(18px); pointer-events: none; }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .stat-label { color: #97a8c1; font-size: 10px; font-weight: 600; }
+    .stat-icon { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid rgba(117, 157, 233, .17); border-radius: 10px; background: rgba(92, 137, 226, .1); color: var(--accent, #80aaff); }
+    .stat-icon svg { width: 15px; height: 15px; }
+    .stat-value { margin-top: 12px; color: #f2f6ff; font-size: 26px; line-height: 1; font-weight: 750; letter-spacing: -.9px; }
+    .stat-foot { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: #8294ae; font-size: 9px; }
+    .trend { color: #65d8ab; font-weight: 750; }
+    .trend.warn { color: #f0bd6b; }
+
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(270px, .85fr); gap: 17px; align-items: start; }
+    .panel { border: 1px solid var(--border); border-radius: var(--radius); background: rgba(16, 26, 44, .88); box-shadow: 0 12px 35px rgba(0,0,0,.07); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 19px 14px; }
+    .panel-title { margin: 0; color: #eaf1fc; font-size: 12px; font-weight: 750; letter-spacing: -.1px; }
+    .panel-subtitle { margin: 5px 0 0; color: #7f91ad; font-size: 9px; }
+    .text-button { padding: 4px 0; border: 0; background: transparent; color: #84a9f8; font-size: 9px; font-weight: 750; cursor: pointer; }
+    .text-button:hover { color: #b6ccff; }
+    .period-select { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: #142039; color: #9eafc8; font-size: 9px; }
+
+    .activity-panel { min-height: 294px; }
+    .chart-wrap { padding: 0 19px 15px; }
+    .chart-summary { display: flex; align-items: baseline; gap: 8px; padding: 2px 0 12px; }
+    .chart-summary strong { color: #f2f6ff; font-size: 23px; letter-spacing: -.8px; }
+    .chart-summary span { color: #65d8ab; font-size: 9px; font-weight: 750; }
+    .chart { height: 147px; display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; gap: 12px; padding: 10px 5px 0; border-bottom: 1px solid var(--border); background: repeating-linear-gradient(to bottom, transparent 0, transparent 35px, rgba(164,190,232,.07) 36px); }
+    .bar-group { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; position: relative; }
+    .bar { width: min(15px, 35%); min-height: 5px; border-radius: 5px 5px 1px 1px; background: linear-gradient(180deg, #67a2ff, #416fe0); box-shadow: 0 0 14px rgba(72, 128, 238, .1); }
+    .bar.secondary { background: linear-gradient(180deg, #3ed0dc, #218aaf); opacity: .78; }
+    .bar-labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; padding: 8px 5px 0; color: #71839f; font-size: 8px; text-align: center; }
+    .chart-legend { display: flex; align-items: center; gap: 15px; margin-top: 11px; color: #8799b3; font-size: 8px; }
+    .legend-dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 2px; background: #6598ff; }
+    .legend-dot.cyan { background: #3bc5d7; }
+
+    .side-stack { display: grid; gap: 17px; }
+    .live-card { padding-bottom: 15px; }
+    .live-status { display: inline-flex; align-items: center; gap: 6px; color: #7ddfb9; font-size: 9px; font-weight: 750; }
+    .live-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px rgba(66,214,160,.65); }
+    .live-inner { margin: 0 16px; padding: 14px; border: 1px solid rgba(87, 137, 245, .16); border-radius: 13px; background: radial-gradient(circle at 95% 0, rgba(74, 119, 225, .17), transparent 48%), #111e34; }
+    .live-course { color: #8ea5ca; font-size: 9px; font-weight: 650; }
+    .live-inner h3 { margin: 6px 0 4px; font-size: 15px; letter-spacing: -.3px; }
+    .live-meta { display: flex; gap: 12px; color: #8294ae; font-size: 9px; }
+    .live-divider { height: 1px; margin: 13px 0; background: var(--border); }
+    .live-progress-head { display: flex; justify-content: space-between; color: #a8b8cf; font-size: 9px; }
+    .progress { height: 6px; margin: 8px 0 12px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.08); }
+    .progress span { display: block; width: 68%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #548cff, #3bc5d7); }
+    .live-bottom { display: flex; align-items: center; justify-content: space-between; }
+    .student-avatars { display: flex; align-items: center; padding-left: 3px; }
+    .student-avatars span { width: 24px; height: 24px; display: grid; place-items: center; margin-left: -4px; border: 2px solid #111e34; border-radius: 50%; background: #3e577e; color: #eaf1ff; font-size: 7px; font-weight: 800; }
+    .student-avatars span:nth-child(2) { background: #735e8e; }
+    .student-avatars span:nth-child(3) { background: #477f7d; }
+    .student-avatars span:nth-child(4) { background: #8b684e; }
+    .student-avatars small { margin-left: 6px; color: #8598b4; font-size: 8px; }
+    .live-action { padding: 7px 10px; border: 1px solid rgba(96, 143, 246, .24); border-radius: 8px; background: rgba(82, 130, 241, .13); color: #a9c3ff; font-size: 8px; font-weight: 750; cursor: pointer; }
+    .live-action:hover { background: rgba(82, 130, 241, .23); }
+
+    .system-card { padding-bottom: 15px; }
+    .system-row { display: flex; align-items: center; gap: 10px; padding: 9px 18px; }
+    .system-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; background: rgba(66,214,160,.09); color: #64d8ad; }
+    .system-icon svg { width: 14px; height: 14px; }
+    .system-info { flex: 1; }
+    .system-info strong { display: block; color: #cbd7e8; font-size: 9px; font-weight: 700; }
+    .system-info span { display: block; margin-top: 3px; color: #7587a2; font-size: 8px; }
+    .system-ok { color: #69d8ae; font-size: 8px; font-weight: 750; }
+
+    .students-panel { margin-top: 17px; overflow: hidden; }
+    .table-tools { display: flex; align-items: center; gap: 8px; }
+    .filter-select { padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: #142039; color: #9eafc8; font-size: 9px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    thead { background: rgba(255,255,255,.018); }
+    th { padding: 11px 19px; color: #7386a3; font-size: 8px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+    td { padding: 12px 19px; border-top: 1px solid rgba(165,190,232,.075); color: #aebdd2; font-size: 9px; }
+    tbody tr { transition: background .15s ease; }
+    tbody tr:hover { background: rgba(255,255,255,.025); }
+    .student-cell { display: flex; align-items: center; gap: 9px; }
+    .student-mini { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: #263c60; color: #dce8ff; font-size: 8px; font-weight: 800; }
+    .student-name strong { display: block; color: #dce6f5; font-size: 9px; font-weight: 700; }
+    .student-name span { display: block; margin-top: 3px; color: #778aa6; font-size: 8px; }
+    .risk { display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border-radius: 6px; font-size: 8px; font-weight: 800; }
+    .risk::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .risk.low { background: rgba(66,214,160,.09); color: #68d8ad; }
+    .risk.medium { background: rgba(244,184,91,.1); color: #efbd6d; }
+    .risk.high { background: rgba(255,113,134,.1); color: #ff8798; }
+    .status { color: #69d8ae; font-size: 8px; font-weight: 750; }
+    .status.review { color: #e9b964; }
+    .more { width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #8193ad; font-size: 17px; cursor: pointer; }
+    .more:hover { background: rgba(255,255,255,.07); color: white; }
+    .table-empty { display: none; padding: 22px; color: var(--muted); text-align: center; font-size: 10px; }
+    .footer { display: flex; justify-content: space-between; gap: 16px; padding: 22px 2px 0; color: #586a85; font-size: 8px; }
+    .footer strong { color: #91a5c3; font-weight: 700; }
+
+    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 80; max-width: min(360px, calc(100vw - 36px)); padding: 12px 15px; border: 1px solid rgba(100, 151, 255, .28); border-radius: 12px; background: #172743; box-shadow: var(--shadow); color: #dce8fb; font-size: 10px; line-height: 1.5; opacity: 0; transform: translateY(10px); pointer-events: none; transition: .25s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 70; display: none; place-items: center; padding: 20px; background: rgba(3, 7, 15, .72); backdrop-filter: blur(8px); }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: min(430px, 100%); padding: 23px; border: 1px solid var(--border-strong); border-radius: 19px; background: #111d32; box-shadow: var(--shadow); }
+    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+    .modal h2 { margin: 0; font-size: 17px; letter-spacing: -.4px; }
+    .modal p { margin: 6px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .field { display: grid; gap: 7px; margin-bottom: 13px; }
+    .field label { color: #aebed4; font-size: 9px; font-weight: 700; }
+    .field input, .field select { width: 100%; padding: 11px 12px; border: 1px solid var(--border-strong); border-radius: 9px; background: #0c1729; color: var(--text); font-size: 10px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
+    .light-mode { --bg: #f2f5fb; --surface: #fff; --surface-2: #f7f9fd; --surface-3: #eaf0f9; --border: rgba(37, 57, 91, .11); --border-strong: rgba(37, 57, 91, .2); --text: #17243b; --muted: #65748d; --muted-2: #7d8ba2; background: #f2f5fb; color: #17243b; }
+    .light-mode .sidebar { background: rgba(255,255,255,.94); }
+    .light-mode .topbar { background: rgba(247,249,253,.86); }
+    .light-mode .content h1, .light-mode .panel-title, .light-mode .stat-value { color: #17243b; }
+    .light-mode .stat-card, .light-mode .panel { background: #fff; }
+    .light-mode .stat-label, .light-mode td { color: #64748b; }
+    .light-mode .live-inner { background: #f3f6fc; }
+    .light-mode .live-inner h3, .light-mode .system-info strong, .light-mode .student-name strong { color: #1b2a43; }
+    .light-mode .system-card .system-row { color: #334155; }
+    .light-mode .modal { background: #fff; }
+    .light-mode .modal h2 { color: #17243b; }
+    .light-mode .field input, .light-mode .field select, .light-mode .period-select, .light-mode .filter-select { background: #f5f7fb; color: #17243b; }
+    .light-mode .plan-card { background: #edf3ff; }
+    .light-mode .plan-card strong { color: #20304c; }
+    .light-mode .plan-card p { color: #61728e; }
+    .light-mode .plan-card button { color: #315cb7; }
+
+    @media (max-width: 1160px) {
+      :root { --sidebar-width: 224px; }
+      .content { padding-inline: 25px; }
+      .topbar { padding-inline: 25px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-grid { grid-template-columns: minmax(0, 1.3fr) minmax(250px, .8fr); }
+    }
+    @media (max-width: 850px) {
+      .sidebar { transform: translateX(-102%); box-shadow: var(--shadow); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .menu-toggle { display: grid; }
+      .topbar { height: 66px; padding-inline: 18px; }
+      .content { padding: 25px 18px 35px; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .side-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 580px) {
+      .breadcrumbs, .env-pill, .shortcut { display: none; }
+      .topbar { gap: 9px; }
+      .search-box { width: min(190px, 42vw); }
+      .topbar-right { gap: 7px; }
+      .content { padding: 21px 13px 28px; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+      .heading-actions { width: 100%; }
+      .heading-actions .btn { flex: 1; }
+      .stats-grid { gap: 9px; }
+      .stat-card { min-height: 119px; padding: 13px; border-radius: 14px; }
+      .stat-value { font-size: 23px; }
+      .stat-label { font-size: 9px; }
+      .side-stack { grid-template-columns: 1fr; }
+      .panel-head { padding-inline: 14px; }
+      .chart-wrap { padding-inline: 14px; }
+      th, td { padding-inline: 13px; }
+      .table-tools .filter-select { max-width: 110px; }
+      .footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8 20 6v5.4c0 5.1-3.3 8.5-8 10.1-4.7-1.6-8-5-8-10.1V6l8-3.2Z" stroke="white" stroke-width="1.7"/><path d="m8.4 12.1 2.2 2.2 5-5.1" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="brand-name">ExamGuard <span>PRO · EXAM INTELLIGENCE</span></div>
+      </div>
+      <div class="workspace-label">Workspace</div>
+      <nav class="nav-list">
+        <button class="nav-link active" data-page="Overview" type="button"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="14" y="11" width="7" height="10" rx="1.5" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"/></svg><span>Overview</span></button>
+        <button class="nav-link" data-page="Exams" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 3.8V8h4M8.5 12h7M8.5 15.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Exam Builder</span><span class="nav-count">08</span></button>
+        <button class="nav-link" data-page="Students" type="button"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 19c.4-3 2.2-4.6 5.5-4.6s5.1 1.6 5.5 4.6M16 5.2a3.1 3.1 0 0 1 0 6M17 14.6c2.1.5 3.2 2 3.5 4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Students</span></button>
+        <button class="nav-link" data-page="Live Monitoring" type="button"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="13" height="14" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="m16 10 5-3v10l-5-3M8 10l2 2 3-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Live Monitoring</span><span class="nav-count">1</span></button>
+        <button class="nav-link" data-page="Reports" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V5M4 19h16M8 16v-5m4 5V7m4 9v-8m4 8v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Reports & Analytics</span></button>
+      </nav>
+      <div class="workspace-label" style="margin-top:25px">Manage</div>
+      <nav class="nav-list">
+        <button class="nav-link" data-page="School Settings" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" stroke="currentColor" stroke-width="1.6"/><path d="m3.8 7.7 8.2 4.4 8.2-4.4M12 12.2V21" stroke="currentColor" stroke-width="1.6"/></svg><span>School Settings</span></button>
+        <button class="nav-link" data-page="Settings" type="button"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="m19.4 13.5 1.1.9-1.5 2.6-1.4-.5a7.8 7.8 0 0 1-1.6.9l-.3 1.5h-3l-.3-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.9l-1.1-.9 1.5-2.6 1.4.5a7.8 7.8 0 0 1 1.6-.9l.3-1.5h3l.3 1.5a7.8 7.8 0 0 1 1.6.9l1.4-.5 1.5 2.6-1.1.9a7 7 0 0 1 0 1.9Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg><span>Settings</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="plan-card">
+        <div class="plan-eyebrow">ExamGuard workspace</div>
+        <strong>One secure place to assess.</strong>
+        <p>Bring exam delivery, student sessions, and review workflows together.</p>
+        <button type="button" id="planInfo">Explore platform features ↗</button>
+      </div>
+      <div class="profile">
+        <div class="avatar">TA</div>
+        <div class="profile-info"><strong>Teacher Administrator</strong><span>School admin</span></div>
+        <button class="icon-button" type="button" aria-label="Account options" id="accountButton"><svg viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></svg></button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button menu-toggle" id="menuToggle" type="button" aria-label="Open navigation"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+          <div class="breadcrumbs">Workspace <span style="padding:0 7px;color:#50617d">/</span> <strong id="breadcrumbTitle">Overview</strong></div>
+          <span class="env-pill">WORKSPACE ACTIVE</span>
+        </div>
+        <div class="topbar-right">
+          <label class="search-box"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input id="globalSearch" type="search" placeholder="Search students..." aria-label="Search students"><span class="shortcut">/</span></label>
+          <button class="icon-button notification" type="button" aria-label="Notifications" id="notificationButton"><svg viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="icon-button" type="button" aria-label="Toggle light or dark theme" id="themeToggle"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.6" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        </div>
+      </header>
+
+      <div class="content">
+        <div class="demo-banner"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 2.8 20h18.4L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v4.5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span><strong>Design preview:</strong> this dashboard uses sample records for layout demonstration. Connect your existing Supabase data and proctoring logic before using it for real exams.</span></div>
+
+        <section class="page-heading">
+          <div><p class="eyebrow">MONDAY · EXAM OPERATIONS</p><h1>Good morning, Teacher.</h1><p class="subheading">Here’s what’s happening across your examination workspace today.</p></div>
+          <div class="heading-actions">
+            <button class="btn" id="exportButton" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Export report</button>
+            <button class="btn btn-primary" id="createExamButton" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>Create exam</button>
+          </div>
+        </section>
+
+        <section class="stats-grid" aria-label="Workspace statistics">
+          <article class="stat-card" style="--accent:#7ea9ff;--glow:rgba(90,140,255,.18)"><div class="stat-top"><span class="stat-label">Active examinations</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div><div class="stat-value">08</div><div class="stat-foot"><span class="trend">+2</span><span>compared with last week</span></div></article>
+          <article class="stat-card" style="--accent:#53d3dc;--glow:rgba(66,214,232,.15)"><div class="stat-top"><span class="stat-label">Students in session</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 19c.4-3 2.2-4.6 5.5-4.6s5.1 1.6 5.5 4.6M16 5a3 3 0 0 1 0 6m1 3.6c2 .5 3.1 2 3.5 4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></div><div class="stat-value">124</div><div class="stat-foot"><span class="trend">86%</span><span>of registered candidates</span></div></article>
+          <article class="stat-card" style="--accent:#efbc6c;--glow:rgba(244,184,91,.15)"><div class="stat-top"><span class="stat-label">Reviews to complete</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 3 7v5c0 4.7 3.8 7.8 9 9 5.2-1.2 9-4.3 9-9V7l-9-4Z" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v4m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></div><div class="stat-value">06</div><div class="stat-foot"><span class="trend warn">Needs attention</span><span>flagged sessions</span></div></article>
+          <article class="stat-card" style="--accent:#73dfb4;--glow:rgba(66,214,160,.13)"><div class="stat-top"><span class="stat-label">Average session health</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2.2-6 4.1 12 2.1-6H21" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><div class="stat-value">94.8<span style="font-size:14px;color:#90a5c3">%</span></div><div class="stat-foot"><span class="trend">Stable</span><span>session signal quality</span></div></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel activity-panel">
+            <div class="panel-head"><div><h2 class="panel-title">Examination activity</h2><p class="panel-subtitle">Candidate activity across the last seven days</p></div><select class="period-select" id="chartPeriod" aria-label="Activity period"><option>Last 7 days</option><option>Last 30 days</option></select></div>
+            <div class="chart-wrap"><div class="chart-summary"><strong id="activityTotal">1,284</strong><span>↗ 12.6% from previous period</span></div>
+              <div class="chart" aria-label="Illustrative weekly activity bar chart"><div class="bar-group"><span class="bar" style="height:45%"></span><span class="bar secondary" style="height:29%"></span></div><div class="bar-group"><span class="bar" style="height:62%"></span><span class="bar secondary" style="height:41%"></span></div><div class="bar-group"><span class="bar" style="height:52%"></span><span class="bar secondary" style="height:35%"></span></div><div class="bar-group"><span class="bar" style="height:82%"></span><span class="bar secondary" style="height:56%"></span></div><div class="bar-group"><span class="bar" style="height:69%"></span><span class="bar secondary" style="height:47%"></span></div><div class="bar-group"><span class="bar" style="height:93%"></span><span class="bar secondary" style="height:64%"></span></div><div class="bar-group"><span class="bar" style="height:76%"></span><span class="bar secondary" style="height:52%"></span></div></div>
+              <div class="bar-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+              <div class="chart-legend"><span><i class="legend-dot"></i>Exam attempts</span><span><i class="legend-dot cyan"></i>Completed</span></div>
+            </div>
+          </article>
+
+          <div class="side-stack">
+            <article class="panel live-card">
+              <div class="panel-head"><div><h2 class="panel-title">Live examination</h2><p class="panel-subtitle">Current monitored session</p></div><span class="live-status">In progress</span></div>
+              <div class="live-inner"><div class="live-course">GRADE 12 · MATHEMATICS</div><h3>General Mathematics</h3><div class="live-meta"><span>◷ 01:18:42 elapsed</span><span>• Room A-04</span></div><div class="live-divider"></div><div class="live-progress-head"><span>Candidate progress</span><strong>68%</strong></div><div class="progress"><span></span></div><div class="live-bottom"><div class="student-avatars"><span>AB</span><span>MK</span><span>ST</span><span>YO</span><small>+82 candidates</small></div><button class="live-action" id="monitorButton" type="button">Open monitor ↗</button></div></div>
+            </article>
+            <article class="panel system-card">
+              <div class="panel-head"><div><h2 class="panel-title">Platform overview</h2><p class="panel-subtitle">Illustrative service indicators</p></div><span class="live-status">All green</span></div>
+              <div class="system-row"><span class="system-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 0 1 16 0M7 12a5 5 0 0 1 10 0M10 12a2 2 0 0 1 4 0M12 16v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><div class="system-info"><strong>Connection status</strong><span>Preview indicator only</span></div><span class="system-ok">Stable</span></div>
+              <div class="system-row"><span class="system-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 9h8M8 13h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><div class="system-info"><strong>Exam delivery</strong><span>Preview indicator only</span></div><span class="system-ok">Ready</span></div>
+              <div class="system-row"><span class="system-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" stroke="currentColor" stroke-width="1.6"/><path d="m8.5 12 2.2 2.2 4.8-4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="system-info"><strong>Security checks</strong><span>Backend verification required</span></div><span class="system-ok">Configured</span></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel students-panel" id="studentTablePanel">
+          <div class="panel-head"><div><h2 class="panel-title">Recent candidate sessions</h2><p class="panel-subtitle">A quick view of activity requiring attention</p></div><div class="table-tools"><select class="filter-select" id="riskFilter" aria-label="Filter by review status"><option value="all">All sessions</option><option value="review">Needs review</option><option value="clear">No review flag</option></select><button class="text-button" id="viewAllButton" type="button">View all candidates ↗</button></div></div>
+          <div class="table-scroll"><table><thead><tr><th>Candidate</th><th>Examination</th><th>Submitted</th><th>Session signal</th><th>Review status</th><th></th></tr></thead><tbody id="studentRows">
+            <tr data-search="abebe kebede general mathematics"><td><div class="student-cell"><span class="student-mini">AK</span><span class="student-name"><strong>Abebe Kebede</strong><span>STU-2026-0142</span></span></div></td><td>General Mathematics</td><td>09:42 AM</td><td><span class="risk low">Low · 12%</span></td><td><span class="status">Clear</span></td><td><button class="more" aria-label="More options for Abebe" data-name="Abebe Kebede">···</button></td></tr>
+            <tr data-search="meron tesfaye biology"><td><div class="student-cell"><span class="student-mini" style="background:#604c78">MT</span><span class="student-name"><strong>Meron Tesfaye</strong><span>STU-2026-0138</span></span></div></td><td>Biology · Unit 3</td><td>09:37 AM</td><td><span class="risk medium">Moderate · 48%</span></td><td><span class="status review">Review suggested</span></td><td><button class="more" aria-label="More options for Meron" data-name="Meron Tesfaye">···</button></td></tr>
+            <tr data-search="sami tadesse chemistry"><td><div class="student-cell"><span class="student-mini" style="background:#356d69">ST</span><span class="student-name"><strong>Sami Tadesse</strong><span>STU-2026-0129</span></span></div></td><td>Chemistry</td><td>09:31 AM</td><td><span class="risk low">Low · 08%</span></td><td><span class="status">Clear</span></td><td><button class="more" aria-label="More options for Sami" data-name="Sami Tadesse">···</button></td></tr>
+            <tr data-search="yohannes girma physics"><td><div class="student-cell"><span class="student-mini" style="background:#7b5d42">YG</span><span class="student-name"><strong>Yohannes Girma</strong><span>STU-2026-0117</span></span></div></td><td>Physics · Mock Exam</td><td>09:18 AM</td><td><span class="risk high">Elevated · 82%</span></td><td><span class="status review">Review required</span></td><td><button class="more" aria-label="More options for Yohannes" data-name="Yohannes Girma">···</button></td></tr>
+          </tbody></table><div class="table-empty" id="emptyState">No candidate sessions match your search.</div></div>
+        </section>
+        <footer class="footer"><span>© 2026 <strong>ExamGuard Pro</strong>. Examination workspace preview.</span><span>Built for focused, fair, and accountable assessment.</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop" id="examModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <form class="modal" id="examForm">
+      <div class="modal-head"><div><h2 id="modalTitle">Create an examination</h2><p>Set up a new exam draft in this interface preview.</p></div><button class="icon-button" type="button" id="closeModal" aria-label="Close dialog">✕</button></div>
+      <div class="field"><label for="examName">Examination name</label><input id="examName" name="examName" placeholder="e.g. Grade 12 Physics" required maxlength="70"></div>
+      <div class="field"><label for="examSubject">Subject</label><select id="examSubject" name="examSubject"><option>Mathematics</option><option>Physics</option><option>Chemistry</option><option>Biology</option><option>English</option><option>Other</option></select></div>
+      <div class="field"><label for="examDuration">Duration</label><select id="examDuration" name="examDuration"><option value="45">45 minutes</option><option value="60" selected>60 minutes</option><option value="90">90 minutes</option><option value="120">120 minutes</option></select></div>
+      <div class="modal-actions"><button class="btn" type="button" id="cancelModal">Cancel</button><button class="btn btn-primary" type="submit">Save draft</button></div>
+    </form>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+      const toast = $('#toast');
+      let toastTimer;
+      function notify(message) {
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+      }
+
+      const sidebar = $('#sidebar');
+      $('#menuToggle').addEventListener('click', () => sidebar.classList.toggle('open'));
+      document.addEventListener('click', event => {
+        if (window.innerWidth <= 850 && sidebar.classList.contains('open') && !sidebar.contains(event.target) && !$('#menuToggle').contains(event.target)) sidebar.classList.remove('open');
+      });
+
+      $$('.nav-link').forEach(link => link.addEventListener('click', () => {
+        $$('.nav-link').forEach(item => item.classList.remove('active'));
+        link.classList.add('active');
+        const page = link.dataset.page;
+        $('#breadcrumbTitle').textContent = page;
+        if (page !== 'Overview') notify(`${page} selected. Connect this navigation item to your existing ${page.toLowerCase()} page.`);
+        else notify('Overview selected.');
+        if (window.innerWidth <= 850) sidebar.classList.remove('open');
+      }));
+
+      $('#themeToggle').addEventListener('click', () => {
+        document.body.classList.toggle('light-mode');
+        notify(document.body.classList.contains('light-mode') ? 'Light appearance enabled.' : 'Dark appearance enabled.');
+      });
+
+      function filterRows() {
+        const term = $('#globalSearch').value.trim().toLowerCase();
+        const filter = $('#riskFilter').value;
+        let visible = 0;
+        $$('#studentRows tr').forEach(row => {
+          const matchesTerm = !term || row.dataset.search.includes(term);
+          const flagged = !!row.querySelector('.status.review');
+          const matchesFilter = filter === 'all' || (filter === 'review' && flagged) || (filter === 'clear' && !flagged);
+          const show = matchesTerm && matchesFilter;
+          row.hidden = !show;
+          if (show) visible++;
+        });
+        $('#emptyState').style.display = visible ? 'none' : 'block';
+      }
+      $('#globalSearch').addEventListener('input', filterRows);
+      $('#riskFilter').addEventListener('change', filterRows);
+
+      const modal = $('#examModal');
+      const closeModal = () => { modal.classList.remove('open'); $('#createExamButton').focus(); };
+      $('#createExamButton').addEventListener('click', () => { modal.classList.add('open'); $('#examName').focus(); });
+      $('#closeModal').addEventListener('click', closeModal);
+      $('#cancelModal').addEventListener('click', closeModal);
+      modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+      $('#examForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const name = $('#examName').value.trim();
+        const subject = $('#examSubject').value;
+        const duration = $('#examDuration').value;
+        if (!name) return;
+        closeModal();
+        event.currentTarget.reset();
+        notify(`“${name}” (${subject}, ${duration} min) added as a local preview draft. No database record was created.`);
+      });
+
+      $('#exportButton').addEventListener('click', () => {
+        const rows = [['Candidate','ID','Examination','Submitted','Session signal','Review status']];
+        $$('#studentRows tr').forEach(row => {
+          const cells = row.querySelectorAll('td');
+          const nameParts = cells[0].innerText.split('\n').map(s => s.trim()).filter(Boolean);
+          rows.push([nameParts[0] || '', nameParts[1] || '', cells[1].innerText, cells[2].innerText, cells[3].innerText, cells[4].innerText]);
+        });
+        const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'examguard-candidate-preview.csv'; a.click(); URL.revokeObjectURL(url);
+        notify('Sample candidate report exported as CSV.');
+      });
+
+      $('#viewAllButton').addEventListener('click', () => notify('This table currently shows sample records. Connect your student query to load the full candidate list.'));
+      $('#monitorButton').addEventListener('click', () => notify('Monitoring screen preview selected. Connect your existing live-monitoring route and authorized video streams.'));
+      $('#notificationButton').addEventListener('click', () => notify('No live notifications are connected in this design preview.'));
+      $('#accountButton').addEventListener('click', () => notify('Connect this control to your authenticated account menu.'));
+      $('#planInfo').addEventListener('click', () => notify('ExamGuard Pro brings exam creation, candidate sessions, and review workflows into one workspace.'));
+      $$('.more').forEach(button => button.addEventListener('click', () => notify(`Candidate details for ${button.dataset.name} would open here after connecting the student record.`)));
+      $('#chartPeriod').addEventListener('change', event => {
+        $('#activityTotal').textContent = event.target.value === 'Last 30 days' ? '4,912' : '1,284';
+        notify(`Showing illustrative activity for ${event.target.value.toLowerCase()}.`);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === '/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) {
+          event.preventDefault(); $('#globalSearch').focus();
+        }
+      });
+    })();
+  </script>
+
+  <footer id="eg-dev-footer" style="margin-top:24px;padding:14px 18px;border-top:1px solid rgba(165,190,232,.14);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:12px;color:#91a2bd;">
+    <span><strong style="color:#edf4ff;">ExamGuard Pro</strong> — Dev Team</span>
+    <span style="display:flex;flex-wrap:wrap;gap:12px;">
+      <a href="https://instagram.com/Leoroyal_27" target="_blank" rel="noopener" style="color:#42d6e8;text-decoration:none;">Instagram (@Leoroyal_27)</a>
+      <a href="https://t.me/boyof19" target="_blank" rel="noopener" style="color:#42d6e8;text-decoration:none;">Telegram (@boyof19)</a>
+      <a href="https://tiktok.com/@stylesphere.et" target="_blank" rel="noopener" style="color:#42d6e8;text-decoration:none;">TikTok (@stylesphere.et)</a>
+      <a href="tel:+251712241203" style="color:#42d6a0;text-decoration:none;">+251 712 241 203</a>
+    </span>
+  </footer>
+
+  <script id="eg-dashboard-bridge">
+  (function () {
+    const monitorBtn = document.getElementById("monitorButton");
+    if (monitorBtn) {
+      monitorBtn.addEventListener("click", () => {
+        if (window.EGStream && typeof window.EGStream.startTeacherReceiver === "function") {
+          window.EGStream.startTeacherReceiver();
+        }
+        const wall = document.getElementById("eg-teacher-live-wall");
+        if (wall) wall.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    const banner = document.querySelector(".demo-banner");
+    if (banner && (window.egSupabase || window.supabaseClient)) {
+      banner.style.display = "none";
+    }
+  })();
+  </script>
+</body>
+</html>
