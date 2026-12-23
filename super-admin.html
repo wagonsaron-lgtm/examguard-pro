@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamGuard Pro — Owner Console</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.86);
+      --panel-2: rgba(11, 18, 34, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.12), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: blur(10px);
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.76rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+    }
+
+    .badge.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .badge.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .badge.bad { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+
+    button, input, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+
+    button:hover { border-color: rgba(56, 189, 248, 0.55); }
+    button.primary { background: rgba(2, 132, 199, 0.35); border-color: rgba(56, 189, 248, 0.6); }
+    button.danger { background: rgba(185, 28, 28, 0.3); border-color: rgba(248, 113, 113, 0.55); }
+    button.ok { background: rgba(21, 128, 61, 0.3); border-color: rgba(74, 222, 128, 0.55); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .auth-box {
+      max-width: 420px;
+      margin: 72px auto;
+      padding: 24px;
+    }
+
+    .auth-box h2 { margin: 0 0 6px; font-size: 1.15rem; }
+    .auth-box p { margin: 0 0 18px; color: var(--muted); font-size: 0.86rem; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field label { font-size: 0.8rem; color: var(--muted); }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi {
+      padding: 16px;
+    }
+
+    .kpi .label { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 6px; }
+    .kpi .sub { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .seat-input { width: 84px; padding: 6px 8px; }
+    .status-select { padding: 6px 8px; }
+
+    .audit {
+      margin-top: 16px;
+      padding: 16px;
+    }
+
+    .audit h3 { margin: 0 0 10px; font-size: 0.95rem; }
+    .audit-list { display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem; }
+    .audit-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .msg {
+      margin-top: 10px;
+      font-size: 0.83rem;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <section id="authView" class="wrap">
+    <form id="loginForm" class="card auth-box" autocomplete="on">
+      <h2>Owner Sign In</h2>
+      <p>Restricted to allowlisted accounts in <code>super_admins</code>.</p>
+
+      <div class="field">
+        <label for="emailInput">Email</label>
+        <input id="emailInput" name="email" type="email" autocomplete="username" required />
+      </div>
+
+      <div class="field">
+        <label for="passwordInput">Password</label>
+        <input id="passwordInput" name="password" type="password" autocomplete="current-password" required />
+      </div>
+
+      <button id="loginBtn" class="primary" type="submit" style="width:100%;">Sign In</button>
+      <div id="authMsg" class="msg"></div>
+    </form>
+  </section>
+
+  <main id="consoleView" class="wrap" style="display:none;">
+    <header class="card topbar">
+      <div class="title-group">
+        <h1>ExamGuard Pro — Owner Console</h1>
+        <p>Tenant capacity, billing enforcement, portal links, and audit trail</p>
+      </div>
+      <div class="row">
+        <span id="ownerBadge" class="badge">Checking...</span>
+        <button id="refreshBtn" type="button">Refresh</button>
+        <button id="signOutBtn" class="danger" type="button">Sign Out</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card kpi">
+        <div class="label">Total Schools</div>
+        <div id="kpiSchools" class="val">0</div>
+        <div class="sub">Registered tenants</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Active / Suspended</div>
+        <div id="kpiBilling" class="val">0 / 0</div>
+        <div class="sub">Billing enforcement state</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Total Seat Capacity</div>
+        <div id="kpiSeats" class="val">0</div>
+        <div class="sub">Sum of max concurrent students</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Active Exams</div>
+        <div id="kpiExams" class="val">0</div>
+        <div class="sub">Currently live on student portals</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="row">
+          <input id="searchInput" type="search" placeholder="Search school, slug, or invite code..." />
+          <select id="statusFilter">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="trial">Trial</option>
+            <option value="past_due">Past due</option>
+            <option value="suspended">Suspended</option>
+          </select>
+        </div>
+        <div id="tableStatus" class="badge">Ready</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>School</th>
+              <th>Invite Code</th>
+              <th>Plan</th>
+              <th>Seat Limit</th>
+              <th>Billing Status</th>
+              <th>Due Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="schoolsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card audit">
+      <h3>Recent Audit Log</h3>
+      <div id="auditList" class="audit-list"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    // Replace with your project's public URL and anon key (or inject during build).
+    const SUPABASE_URL = window.EXAMGUARD_SUPABASE_URL || "https://YOUR_PROJECT_REF.supabase.co";
+    const SUPABASE_ANON_KEY = window.EXAMGUARD_SUPABASE_ANON_KEY || "YOUR_SUPABASE_ANON_KEY";
+
+    const memoryStore = new Map();
+    const safeStorage = {
+      getItem(key) {
+        try { return window.sessionStorage.getItem(key); } catch (_) {}
+        try { return window.localStorage.getItem(key); } catch (_) {}
+        return memoryStore.has(key) ? memoryStore.get(key) : null;
+      },
+      setItem(key, value) {
+        try { window.sessionStorage.setItem(key, value); return; } catch (_) {}
+        try { window.localStorage.setItem(key, value); return; } catch (_) {}
+        memoryStore.set(key, String(value));
+      },
+      removeItem(key) {
+        try { window.sessionStorage.removeItem(key); } catch (_) {}
+        try { window.localStorage.removeItem(key); } catch (_) {}
+        memoryStore.delete(key);
+      }
+    };
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { storage: safeStorage, persistSession: true, autoRefreshToken: true }
+    });
+
+    const authView = document.getElementById("authView");
+    const consoleView = document.getElementById("consoleView");
+    const loginForm = document.getElementById("loginForm");
+    const authMsg = document.getElementById("authMsg");
+    const ownerBadge = document.getElementById("ownerBadge");
+    const schoolsBody = document.getElementById("schoolsBody");
+    const auditList = document.getElementById("auditList");
+    const tableStatus = document.getElementById("tableStatus");
+    const searchInput = document.getElementById("searchInput");
+    const statusFilter = document.getElementById("statusFilter");
+
+    let schoolsCache = [];
+    let currentOwner = null;
+
+    function basePortalUrl() {
+      const href = window.location.href;
+      return href.slice(0, href.lastIndexOf("/") + 1);
+    }
+
+    function statusBadgeClass(status) {
+      if (status === "active") return "ok";
+      if (status === "suspended") return "bad";
+      return "warn";
+    }
+
+    async function verifySuperAdmin(user) {
+      if (!user) return false;
+      const { data, error } = await supabase
+        .from("super_admins")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      return !error && Boolean(data);
+    }
+
+    async function showAuthorizedConsole(user) {
+      currentOwner = user;
+      authView.style.display = "none";
+      consoleView.style.display = "block";
+      ownerBadge.textContent = user.email || user.id;
+      ownerBadge.className = "badge ok";
+      await loadConsoleData();
+    }
+
+    async function forceSignOut(reason) {
+      await supabase.auth.signOut();
+      currentOwner = null;
+      consoleView.style.display = "none";
+      authView.style.display = "block";
+      authMsg.textContent = reason || "";
+    }
+
+    async function loadConsoleData() {
+      tableStatus.textContent = "Loading...";
+      const [schoolsRes, examsRes, auditRes] = await Promise.all([
+        supabase
+          .from("school_invites")
+          .select("school_id, school_name, invite_code, is_active, plan_tier, max_concurrent_students, billing_status, billing_due_at")
+          .order("school_name", { ascending: true }),
+        supabase
+          .from("school_exams")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", true),
+        supabase
+          .from("audit_logs")
+          .select("id, action, target_school_id, details, created_at")
+          .order("created_at", { ascending: false })
+          .limit(15)
+      ]);
+
+      if (schoolsRes.error) {
+        tableStatus.textContent = `Error: ${schoolsRes.error.message}`;
+        tableStatus.className = "badge bad";
+        return;
+      }
+
+      schoolsCache = schoolsRes.data || [];
+      renderKpis(schoolsCache, examsRes.count || 0);
+      renderSchoolsTable();
+      renderAuditLog(auditRes.error ? [] : (auditRes.data || []));
+      tableStatus.textContent = `${schoolsCache.length} schools`;
+      tableStatus.className = "badge ok";
+    }
+
+    function renderKpis(schools, activeExamsCount) {
+      const activeCount = schools.filter(s => (s.billing_status || "trial") === "active").length;
+      const suspendedCount = schools.filter(s => (s.billing_status || "trial") === "suspended").length;
+      const totalSeats = schools.reduce((sum, s) => sum + (Number(s.max_concurrent_students) || 0), 0);
+
+      document.getElementById("kpiSchools").textContent = String(schools.length);
+      document.getElementById("kpiBilling").textContent = `${activeCount} / ${suspendedCount}`;
+      document.getElementById("kpiSeats").textContent = String(totalSeats);
+      document.getElementById("kpiExams").textContent = String(activeExamsCount);
+    }
+
+    function renderSchoolsTable() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filter = statusFilter.value;
+
+      const filtered = schoolsCache.filter(s => {
+        const billing = s.billing_status || "trial";
+        if (filter !== "all" && billing !== filter) return false;
+        if (!q) return true;
+        return (
+          (s.school_name || "").toLowerCase().includes(q) ||
+          (s.school_id || "").toLowerCase().includes(q) ||
+          (s.invite_code || "").toLowerCase().includes(q)
+        );
+      });
+
+      schoolsBody.innerHTML = filtered.map(s => {
+        const billing = s.billing_status || "trial";
+        const seats = Number(s.max_concurrent_students ?? 100);
+        const due = s.billing_due_at ? new Date(s.billing_due_at).toLocaleDateString() : "—";
+        const isSuspended = billing === "suspended";
+
+        return `
+          <tr data-school-id="${escapeAttr(s.school_id)}">
+            <td>
+              <strong>${escapeHtml(s.school_name || s.school_id)}</strong><br />
+              <span style="color:var(--muted);font-size:0.75rem;">${escapeHtml(s.school_id)}</span>
+            </td>
+            <td><code>${escapeHtml(s.invite_code || "—")}</code></td>
+            <td>${escapeHtml(s.plan_tier || "starter")}</td>
+            <td>
+              <input class="seat-input" type="number" min="1" max="10000" value="${seats}" aria-label="Seat limit" />
+            </td>
+            <td>
+              <span class="badge ${statusBadgeClass(billing)}" style="margin-right:6px;">${escapeHtml(billing)}</span>
+              <select class="status-select" aria-label="Billing status">
+                ${["trial", "active", "past_due", "suspended"].map(st =>
+                  `<option value="${st}" ${st === billing ? "selected" : ""}>${st}</option>`
+                ).join("")}
+              </select>
+            </td>
+            <td>${escapeHtml(due)}</td>
+            <td>
+              <div class="row">
+                <button type="button" class="primary save-btn">Save</button>
+                <button type="button" class="${isSuspended ? "ok" : "danger"} toggle-btn">
+                  ${isSuspended ? "Reactivate" : "Suspend"}
+                </button>
+                <button type="button" class="copy-stu-btn">Student Link</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAuditLog(items) {
+      if (!items.length) {
+        auditList.innerHTML = `<div class="audit-item"><span>No audit entries yet.</span><span>—</span></div>`;
+        return;
+      }
+      auditList.innerHTML = items.map(item => `
+        <div class="audit-item">
+          <div>
+            <strong>${escapeHtml(item.action)}</strong> — <code>${escapeHtml(item.target_school_id || "")}</code>
+            <span style="color:var(--muted);"> ${escapeHtml(item.details || "")}</span>
+          </div>
+          <span style="color:var(--muted);">${new Date(item.created_at).toLocaleString()}</span>
+        </div>
+      `).join("");
+    }
+
+    async function writeAudit(action, schoolId, details) {
+      if (!currentOwner) return;
+      await supabase.from("audit_logs").insert([{
+        actor_user_id: currentOwner.id,
+        action,
+        target_school_id: schoolId,
+        details
+      }]);
+    }
+
+    async function updateSchoolBilling(schoolId, billingStatus, maxSeats) {
+      const isActive = billingStatus === "active" || billingStatus === "trial";
+      const { error } = await supabase
+        .from("school_invites")
+        .update({
+          billing_status: billingStatus,
+          max_concurrent_students: maxSeats,
+          is_active: isActive
+        })
+        .eq("school_id", schoolId);
+
+      if (error) {
+        alert(`Update failed: ${error.message}`);
+        return;
+      }
+
+      await writeAudit("billing_update", schoolId, `status=${billingStatus}, seats=${maxSeats}`);
+      await loadConsoleData();
+    }
+
+    schoolsBody.addEventListener("click", async (e) => {
+      const tr = e.target.closest("tr[data-school-id]");
+      if (!tr) return;
+      const schoolId = tr.dataset.schoolId;
+      const seatInput = tr.querySelector(".seat-input");
+      const statusSelect = tr.querySelector(".status-select");
+      const seats = Math.max(1, parseInt(seatInput.value, 10) || 100);
+
+      if (e.target.classList.contains("save-btn")) {
+        await updateSchoolBilling(schoolId, statusSelect.value, seats);
+      } else if (e.target.classList.contains("toggle-btn")) {
+        const nextStatus = statusSelect.value === "suspended" ? "active" : "suspended";
+        if (!confirm(`${nextStatus === "suspended" ? "Suspend" : "Reactivate"} ${schoolId}?`)) return;
+        await updateSchoolBilling(schoolId, nextStatus, seats);
+      } else if (e.target.classList.contains("copy-stu-btn")) {
+        const url = `${basePortalUrl()}student-exam-v5.html?school=${encodeURIComponent(schoolId)}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        alert(`Copied: ${url}`);
+      }
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMsg.textContent = "";
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        authMsg.textContent = error.message;
+        return;
+      }
+      const allowed = await verifySuperAdmin(data.user);
+      if (!allowed) {
+        await forceSignOut("Access denied: account is not in super_admins.");
+        return;
+      }
+      await showAuthorizedConsole(data.user);
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadConsoleData);
+    document.getElementById("signOutBtn").addEventListener("click", () => forceSignOut(""));
+    searchInput.addEventListener("input", renderSchoolsTable);
+    statusFilter.addEventListener("change", renderSchoolsTable);
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session?.user) {
+      const allowed = await verifySuperAdmin(sessionData.session.user);
+      if (allowed) {
+        await showAuthorizedConsole(sessionData.session.user);
+      } else {
+        await forceSignOut("Access denied: account is not in super_admins.");
+      }
+    }
+  </script>
+</body>
+</html>
