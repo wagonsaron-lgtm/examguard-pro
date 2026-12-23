@@ -2022,5 +2022,62 @@ ${studentLink}`);
 })();
 </script>
 
+
+<script id="examLinkHelper">
+(function () {
+  const baseUrl = location.origin + location.pathname.replace(/teacher-admin-v5\.html.*$/i, 'student-exam-v5.html');
+
+  function buildStudentLink(slot) {
+    const school = encodeURIComponent(window.CURRENT_SCHOOL_ID || 'default_school');
+    const stream = encodeURIComponent(slot.stream || 'natural');
+    const subject = encodeURIComponent(slot.subject || 'physics');
+    const code = encodeURIComponent(slot.exam_code || '');
+    return `${baseUrl}?school=${school}&stream=${stream}&subject=${subject}&code=${code}`;
+  }
+
+  function enhanceSlotCards() {
+    const list = document.getElementById('activeSlotsList');
+    if (!list) return;
+    list.querySelectorAll('[data-toggle-slot]').forEach(btn => {
+      const parent = btn.parentElement;
+      if (!parent || parent.querySelector('[data-copy-link]')) return;
+      const slotKey = btn.getAttribute('data-toggle-slot') || '';
+      const parts = slotKey.split(':');
+      const slot = {
+        stream: parts[3] || 'natural',
+        subject: parts[4] || 'physics',
+        exam_code: ''
+      };
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = 'Copy Exam Link';
+      copyBtn.setAttribute('data-copy-link', buildStudentLink(slot));
+      copyBtn.style.marginRight = '6px';
+      btn.before(copyBtn);
+    });
+  }
+
+  document.addEventListener('click', async (e) => {
+    const copyBtn = e.target.closest('[data-copy-link]');
+    if (!copyBtn) return;
+    const url = copyBtn.getAttribute('data-copy-link');
+    try {
+      await navigator.clipboard.writeText(url);
+      const old = copyBtn.textContent;
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = old; }, 1500);
+    } catch (_) {
+      prompt('Copy student exam link:', url);
+    }
+  });
+
+  const list = document.getElementById('activeSlotsList');
+  if (list) {
+    new MutationObserver(enhanceSlotCards).observe(list, { childList: true, subtree: true });
+    enhanceSlotCards();
+  }
+})();
+</script>
+
 </body>
 </html>
