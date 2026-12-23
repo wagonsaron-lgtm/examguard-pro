@@ -831,9 +831,9 @@
 
     let SCHOOLS = { ...DEFAULT_SCHOOLS };
       const safeStorage = {
-        get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
-        set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
-        remove(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
+        get(k) { try { return safeStorage.get(k); } catch (_) { return null; } },
+        set(k, v) { try { safeStorage.set(k, v); } catch (_) {} },
+        remove(k) { try { safeStorage.remove(k); } catch (_) {} }
       };
     let activeTenant = null;
     let schoolRecords = [];
@@ -1670,8 +1670,8 @@ ${studentLink}`);
 
   function getStudentId() {
     const inp = document.querySelector('input[name*="student" i], input[id*="student" i], #studentId, #studentName');
-    const val = (inp && inp.value && inp.value.trim()) || sessionStorage.getItem("eg_student_id") || ("stu_" + Math.random().toString(36).slice(2, 8));
-    sessionStorage.setItem("eg_student_id", val);
+    const val = (inp && inp.value && inp.value.trim()) || safeStorage.get("eg_student_id") || ("stu_" + Math.random().toString(36).slice(2, 8));
+    safeStorage.set("eg_student_id", val);
     return val;
   }
 
@@ -1840,7 +1840,7 @@ ${studentLink}`);
     const client = getClient();
     if (!client || typeof client.channel !== "function") return;
     const schoolCode = getSchoolCode();
-    const teacherId = "tch_" + (sessionStorage.getItem("eg_teacher_id") || (sessionStorage.setItem("eg_teacher_id", Math.random().toString(36).slice(2, 8)), sessionStorage.getItem("eg_teacher_id")));
+    const teacherId = "tch_" + (safeStorage.get("eg_teacher_id") || (safeStorage.set("eg_teacher_id", Math.random().toString(36).slice(2, 8)), safeStorage.get("eg_teacher_id")));
     const teacherPeers = new Map();
     ensureTeacherWall();
 
