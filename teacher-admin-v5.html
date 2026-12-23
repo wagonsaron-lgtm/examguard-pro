@@ -1927,5 +1927,100 @@ ${studentLink}`);
 </div>
 <div id="activeSlotsList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;"></div>
 
+
+<script id="examSlotLogic">
+(function () {
+  const mem = new Map();
+  const safeStore = {
+    get(k) {
+      try { return sessionStorage.getItem(k); } catch (_) {}
+      try { return localStorage.getItem(k); } catch (_) {}
+      return mem.has(k) ? mem.get(k) : null;
+    },
+    set(k, v) {
+      try { sessionStorage.setItem(k, v); return; } catch (_) {}
+      try { localStorage.setItem(k, v); return; } catch (_) {}
+      mem.set(k, String(v));
+    }
+  };
+
+  function schoolKey() {
+    const id = window.CURRENT_SCHOOL_ID || 'default_school';
+    return 'egp_slots_' + id;
+  }
+
+  function loadMap() {
+    try { return JSON.parse(safeStore.get(schoolKey()) || '{}'); } catch (_) { return {}; }
+  }
+
+  function saveMap(m) {
+    safeStore.set(schoolKey(), JSON.stringify(m));
+  }
+
+  function makeSlotKey(grade, section, stream, subject) {
+    const id = window.CURRENT_SCHOOL_ID || 'default_school';
+    return [id, grade, section, stream, subject]
+      .map(v => String(v || 'all').trim().toLowerCase().replace(/\s+/g, '_'))
+      .join(':');
+  }
+
+  function renderSlots() {
+    const list = document.getElementById('activeSlotsList');
+    if (!list) return;
+    const slots = Object.values(loadMap());
+    if (!slots.length) {
+      list.innerHTML = '<div style="opacity:.75;font-size:13px;">No exam slots published yet.</div>';
+      return;
+    }
+    list.innerHTML = slots.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border:1px solid rgba(148,163,184,.25);border-radius:10px;">
+        <div>
+          <strong>${s.subject.toUpperCase()}</strong> · <span>${s.stream}</span> · Grade ${s.grade}${s.section && s.section !== 'all' ? '-' + s.section : ''}
+          <code style="margin-left:6px;">${s.exam_code}</code>
+          <span style="margin-left:8px;color:${s.is_active ? '#22c55e' : '#f59e0b'};">${s.is_active ? 'ACTIVE' : 'PAUSED'}</span>
+        </div>
+        <button type="button" data-toggle-slot="${s.slot_key}">${s.is_active ? 'Pause Slot' : 'Activate Slot'}</button>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('saveSlotBtn')?.addEventListener('click', () => {
+    const grade = document.getElementById('grade')?.value || '12';
+    const section = document.getElementById('section')?.value || 'all';
+    const stream = document.getElementById('slotStream')?.value || 'natural';
+    const subject = document.getElementById('slotSubject')?.value || 'physics';
+    const codeInput = (document.getElementById('slotExamCode')?.value || '').trim();
+    const slotKey = makeSlotKey(grade, section, stream, subject);
+
+    const map = loadMap();
+    map[slotKey] = {
+      slot_key: slotKey,
+      grade,
+      section,
+      stream,
+      subject,
+      exam_code: codeInput || (subject.slice(0, 3).toUpperCase() + '-' + grade),
+      is_active: true,
+      updated_at: new Date().toISOString()
+    };
+    saveMap(map);
+    renderSlots();
+  });
+
+  document.getElementById('activeSlotsList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-slot]');
+    if (!btn) return;
+    const key = btn.getAttribute('data-toggle-slot');
+    const map = loadMap();
+    if (!map[key]) return;
+    map[key].is_active = !map[key].is_active;
+    saveMap(map);
+    renderSlots();
+  });
+
+  renderSlots();
+})();
+</script>
+
 </body>
 </html>
