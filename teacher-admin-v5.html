@@ -830,6 +830,11 @@
     };
 
     let SCHOOLS = { ...DEFAULT_SCHOOLS };
+      const safeStorage = {
+        get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+        set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
+        remove(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
+      };
     let activeTenant = null;
     let schoolRecords = [];
 
@@ -953,6 +958,7 @@
       );
 
       const box = document.getElementById("generatedLinksBox");
+      if (!box) return;
       box.innerHTML = `
         <div class="invite-result-card">
           <div><strong style="color:var(--safe);">✓ Ready: ${schoolName}</strong> (ID: <code>${schoolId}</code> • <strong>Teacher-Only PIN:</strong> <code>${inviteCode}</code>)</div>
@@ -1095,7 +1101,7 @@
         return;
       }
 
-      sessionStorage.setItem("teacher_tenant", JSON.stringify(activeTenant));
+      safeStorage.set("teacher_tenant", JSON.stringify(activeTenant));
       enterDashboard();
     }
 
@@ -1116,7 +1122,7 @@
     }
 
     // Auto-restore session if already unlocked in this tab
-    const savedSession = sessionStorage.getItem("teacher_tenant");
+    const savedSession = safeStorage.get("teacher_tenant");
     if (savedSession) {
       try {
         activeTenant = JSON.parse(savedSession);
@@ -1132,7 +1138,7 @@
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
-      sessionStorage.removeItem("teacher_tenant");
+      safeStorage.remove("teacher_tenant");
       activeTenant = null;
       teacherPinInput.value = "";
       dashboardWrap.style.display = "none";
