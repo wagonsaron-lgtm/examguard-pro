@@ -616,8 +616,9 @@
         ከከራንዮ እና ከኦሜጋ ውጪ አዲስ ትምህርት ቤት (ለምሳሌ <strong>Addis Swa</strong>) ስሙን አስገብተው ወዲያውኑ ኮድ እና የመጋበዣ ሊንክ ያውጡ።
       </div>
       <input type="text" id="gateNewSchoolName" class="input-field" placeholder="አዲስ ትምህርት ቤት ስም (e.g. Addis Swa)">
+      <input type="text" id="gateNewSchoolPin" class="input-field" placeholder="Teacher PIN / Password" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
       <button type="button" id="gateCreateSchoolBtn" class="btn-secondary" style="width:100%; justify-content:center; border-color: var(--safe); color: var(--safe);">
-        ✨ Create School & Auto-Generate Invite Link
+        ✨ Sign Up School with PIN
       </button>
       <div id="gateGeneratedSchoolBox"></div>
     </div>
@@ -1089,8 +1090,9 @@
 
     document.getElementById("gateCreateSchoolBtn")?.addEventListener("click", async () => {
       const inp = document.getElementById("gateNewSchoolName");
-      const res = await registerNewSchoolFlow(inp?.value || "");
-      if (res && inp) inp.value = "";
+      const pinInp = document.getElementById("gateNewSchoolPin");
+      const res = await registerNewSchoolFlow(inp?.value || "", "", pinInp?.value || "");
+      if (res) { if (inp) inp.value = ""; if (pinInp) pinInp.value = ""; }
     });
 
     async function unlockTeacherPortal() {
