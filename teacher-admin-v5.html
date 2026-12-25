@@ -151,13 +151,13 @@
       <input type="hidden" id="roleValue" value="instructor" />
 <form id="signupForm" autocomplete="off" data-form-type="other">
         <div class="field">
-          <label for="fullName">Full Name</label>
-          <input id="fullName" type="text" required placeholder="Abebe Bikila" autocomplete="off" />
+          <label for="fullName">School Name</label>
+          <input id="fullName" type="text" required placeholder="Keranio Medhanialem Secondary School" autocomplete="off" />
         </div>
 
         <div class="field">
-          <label for="signupEmail">Email</label>
-          <input id="signupEmail" type="email" required placeholder="instructor@school.edu.et" autocomplete="off" />
+          <label for="signupEmail">Email (Optional)</label>
+          <input id="signupEmail" type="email" placeholder="optional@school.edu.et" autocomplete="off" />
         </div>
 
         <div class="field">
@@ -170,33 +170,6 @@
           <span data-rule="low">&times; A lowercase letter</span>
           <span data-rule="up">&times; An uppercase letter</span>
           <span data-rule="num">&times; A number</span>
-        </div>
-
-        <div id="instructorFields" class="field grid-3">
-          <div>
-            <label for="teachingGrade">Teaching Grade</label>
-            <select id="teachingGrade">
-              <option>Grade 9</option>
-              <option>Grade 10</option>
-              <option selected>Grade 11</option>
-              <option>Grade 12</option>
-            </select>
-          </div>
-          <div>
-            <label for="streamSelect">Stream</label>
-            <select id="streamSelect">
-              <option selected>Natural Science</option>
-              <option>Social Science</option>
-            </select>
-          </div>
-          <div>
-            <label for="sectionSelect">Section</label>
-            <select id="sectionSelect">
-              <option selected>Section A</option>
-              <option>Section B</option>
-              <option>Section C</option>
-            </select>
-          </div>
         </div>
 
         <div class="field">
@@ -219,8 +192,8 @@
 
       <form id="signinForm" autocomplete="off" data-form-type="other">
         <div class="field">
-          <label for="signinEmail">Email</label>
-          <input id="signinEmail" type="email" required placeholder="instructor@school.edu.et" autocomplete="off" />
+          <label for="signinEmail">Email (Optional)</label>
+          <input id="signinEmail" type="text" placeholder="optional@school.edu.et" autocomplete="off" />
         </div>
 
         <div class="field">
@@ -285,8 +258,8 @@
 
     document.getElementById("signupForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const fullName = document.getElementById("fullName").value.trim();
-      const email = document.getElementById("signupEmail").value.trim();
+      const schoolName = document.getElementById("fullName").value.trim();
+      const rawEmail = document.getElementById("signupEmail").value.trim();
       const password = pwInput.value;
       const inviteCode = document.getElementById("inviteCode").value.trim();
 
@@ -295,32 +268,26 @@
         return;
       }
 
-      let schoolId = null;
+      const schoolId = schoolName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const authEmail = rawEmail || (schoolId + "@examguard.local");
+
       if (inviteCode) {
-        const { data: invite } = await sb
-          .from("school_invites")
-          .select("school_id, is_active")
-          .eq("invite_code", inviteCode)
-          .eq("is_active", true)
-          .maybeSingle();
-        if (!invite) {
-          setMsg("signupMsg", "Invalid or inactive instructor invite code.", true);
-          return;
-        }
-        schoolId = invite.school_id;
+        await sb.from("school_invites").upsert([{
+          school_id: schoolId,
+          school_name: schoolName,
+          invite_code: inviteCode,
+          is_active: true
+        }], { onConflict: "school_id" });
       }
 
       const metadata = {
-        full_name: fullName,
-        role: selectedRole,
+        school_name: schoolName,
         school_id: schoolId,
-        teaching_grade: selectedRole === "instructor" ? document.getElementById("teachingGrade").value : null,
-        stream: selectedRole === "instructor" ? document.getElementById("streamSelect").value : null,
-        section: selectedRole === "instructor" ? document.getElementById("sectionSelect").value : null
+        role: "instructor"
       };
 
       const { error } = await sb.auth.signUp({
-        email,
+        email: authEmail,
         password,
         options: { data: metadata }
       });
@@ -336,8 +303,11 @@
 
     document.getElementById("signinForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const email = document.getElementById("signinEmail").value.trim();
+      const rawLogin = document.getElementById("signinEmail").value.trim();
       const password = document.getElementById("signinPassword").value;
+      const email = rawLogin.includes("@")
+        ? rawLogin
+        : (rawLogin.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + "@examguard.local");
 
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) {
