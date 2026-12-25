@@ -1015,7 +1015,8 @@
         }
 
         const schoolId = slugifySchoolId(cleanedName);
-        const inviteCode = (customCode.trim() || generateInviteCode(cleanedName)).toUpperCase();
+        const chosenPin = (customPin || "").trim();
+        const inviteCode = (chosenPin || customCode.trim() || generateInviteCode(cleanedName)).toUpperCase();
 
         try {
           await supabase
