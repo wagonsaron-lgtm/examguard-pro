@@ -148,12 +148,8 @@
       <p class="subtitle">Choose your role to get started.</p>
       <a class="back-link" href="index.html">&larr; Back to Home</a>
 
-      <div class="role-toggle">
-        <button type="button" class="role-btn" data-role="student">Student</button>
-        <button type="button" class="role-btn active" data-role="instructor">Instructor</button>
-      </div>
-
-      <form id="signupForm" autocomplete="off" data-form-type="other">
+      <input type="hidden" id="roleValue" value="instructor" />
+<form id="signupForm" autocomplete="off" data-form-type="other">
         <div class="field">
           <label for="fullName">Full Name</label>
           <input id="fullName" type="text" required placeholder="Abebe Bikila" autocomplete="off" />
@@ -245,20 +241,8 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxzcmdnZXpxa2hsdGh2ZmxkZCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY1ODAyMzg0LCJleHAiOjIwODEzNzgzODR9.s3c_g1_3l2u9p4h7x0y5z8a6b4c2d1e0f9g7h5j3k1l";
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let selectedRole = "instructor";
-    const signupView = document.getElementById("signupView");
-    const signinView = document.getElementById("signinView");
-    const instructorFields = document.getElementById("instructorFields");
-    const pwInput = document.getElementById("signupPassword");
-
-    document.querySelectorAll(".role-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".role-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedRole = btn.dataset.role;
-        instructorFields.classList.toggle("hidden", selectedRole !== "instructor");
-      });
-    });
+    const selectedRole = "instructor";
+    instructorFields.classList.remove("hidden");
 
     document.getElementById("toSigninLink").addEventListener("click", () => {
       signupView.classList.add("hidden");
@@ -345,7 +329,9 @@
         setMsg("signupMsg", error.message, true);
         return;
       }
-      setMsg("signupMsg", "Account created! Check your email to verify, then sign in.", false);
+      document.getElementById("signupPassword").value = "";
+      document.getElementById("inviteCode").value = "";
+      setMsg("signupMsg", "የመምህር አካውንት ተፈጥሯል! ኢሜይል ማረጋገጫ ካስፈለገ አረጋግጠው ይግቡ።", false);
     });
 
     document.getElementById("signinForm").addEventListener("submit", async (e) => {
@@ -358,9 +344,17 @@
         setMsg("signinMsg", error.message, true);
         return;
       }
-      const role = data.user?.user_metadata?.role || "instructor";
-      setMsg("signinMsg", `Signed in as ${role}. Redirecting...`, false);
-      window.location.href = role === "student" ? "student-exam-v5.html" : "teacher-admin-v6.html";
+      const meta = data.user?.user_metadata || {};
+      sessionStorage.setItem("egp_instructor_session", JSON.stringify({
+        email: data.user?.email || email,
+        full_name: meta.full_name || "",
+        school_id: meta.school_id || null,
+        teaching_grade: meta.teaching_grade || null,
+        stream: meta.stream || null,
+        section: meta.section || null
+      }));
+      setMsg("signinMsg", "እንደ መምህር ገብተዋል። እየተዛወረ ነው...", false);
+      window.location.href = "teacher-admin-v6.html";
     });
 
     window.addEventListener("pagehide", () => {
