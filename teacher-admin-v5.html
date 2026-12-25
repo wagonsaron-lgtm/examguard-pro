@@ -215,7 +215,6 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const selectedRole = "instructor";
-    instructorFields.classList.remove("hidden");
 
     document.getElementById("toSigninLink").addEventListener("click", () => {
       signupView.classList.add("hidden");
