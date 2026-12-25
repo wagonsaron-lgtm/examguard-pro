@@ -646,6 +646,8 @@
     };
 
     const urlParams = new URLSearchParams(window.location.search);
+    const paramSlot = (urlParams.get("slot") || urlParams.get("slot_id") || "").trim();
+    const paramSubject = (urlParams.get("subject") || "").trim();
     const paramSchool = urlParams.get("school");
     const paramInvite = urlParams.get("invite");
     const paramProctorMode = urlParams.get("proctor");
@@ -771,6 +773,7 @@
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (!enforceExamAccessGuard(data, schoolId)) return null;
 
       if (!error && data) {
         activeExam = data;
@@ -1167,7 +1170,58 @@
       });
     });
 
+    
+    function enforceExamAccessGuard(examRow, activeSchoolId) {
+      const reasons = [];
+      const rawSession = sessionStorage.getItem("egp_instructor_session");
+      let instructorSession = null;
+      try { instructorSession = rawSession ? JSON.parse(rawSession) : null; } catch (_) {}
+
+      if (!examRow) {
+        reasons.push("No active exam record found for this school.");
+      } else {
+        const statusVal = String(examRow.status || "").toUpperCase();
+        if (statusVal === "PAUSED" || examRow.is_paused === true || examRow.is_active === false) {
+          reasons.push("This exam is currently PAUSED by the instructor.");
+        }
+        if (activeSchoolId && examRow.school_id && String(examRow.school_id) !== String(activeSchoolId)) {
+          reasons.push("School ID mismatch between portal and exam record.");
+        }
+        if (paramSlot && examRow.slot_id && String(examRow.slot_id) !== paramSlot) {
+          reasons.push("Exam slot mismatch for this link.");
+        }
+        if (paramSubject && examRow.subject && String(examRow.subject).toLowerCase() !== paramSubject.toLowerCase()) {
+          reasons.push("Subject mismatch for this exam slot.");
+        }
+      }
+
+      if (instructorSession?.school_id && activeSchoolId && String(instructorSession.school_id) !== String(activeSchoolId)) {
+        reasons.push("Authenticated instructor school does not match this exam portal.");
+      }
+
+      const allowed = reasons.length === 0;
+      window.__EGP_EXAM_GUARD_ALLOWED__ = allowed;
+      const startBtn = document.getElementById("startExamBtn") || document.querySelector("[data-start-exam]");
+      if (startBtn) startBtn.disabled = !allowed;
+
+      let banner = document.getElementById("egpGuardBanner");
+      if (!allowed) {
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.id = "egpGuardBanner";
+          banner.style.cssText = "margin:12px 0;padding:12px 14px;border-radius:10px;background:rgba(248,113,113,0.16);border:1px solid rgba(248,113,113,0.45);color:#fecaca;font-size:0.9rem;font-weight:600;";
+          const anchor = document.querySelector(".exam-gate, .container, main, body");
+          if (anchor) anchor.prepend(banner);
+        }
+        banner.textContent = "Access Blocked: " + reasons.join(" | ");
+      } else if (banner) {
+        banner.remove();
+      }
+      return allowed;
+    }
+
     async function streamRecordToSupabase(record) {
+      if (window.__EGP_EXAM_GUARD_ALLOWED__ === false) return;
       const { error } = await supabase.from("exam_violations").insert([
         {
           violation_code: record.id,
