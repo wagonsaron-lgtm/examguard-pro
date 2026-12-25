@@ -1016,7 +1016,11 @@
 
         const schoolId = slugifySchoolId(cleanedName);
         const chosenPin = (customPin || "").trim();
-        const inviteCode = (chosenPin || customCode.trim() || generateInviteCode(cleanedName)).toUpperCase();
+        if (!chosenPin) {
+          alert("እባክዎ መምህሩ/ዳይሬክተሩ የሚጠቀምበትን PIN / Password ያስገቡ።");
+          return null;
+        }
+        const inviteCode = chosenPin;
 
         try {
           await supabase
@@ -1102,7 +1106,7 @@
         .maybeSingle();
 
       const localSchool = SCHOOLS[selectedSchoolId];
-      if (data && data.invite_code && data.invite_code === enteredPin) {
+      if (data && data.invite_code && String(data.invite_code) === enteredPin) {
         activeTenant = { school_id: data.school_id, school_name: data.school_name, invite_code: data.invite_code };
       } else if (localSchool && localSchool.pins.includes(enteredPin)) {
         activeTenant = { school_id: localSchool.school_id, school_name: localSchool.school_name, invite_code: localSchool.invite_code };
