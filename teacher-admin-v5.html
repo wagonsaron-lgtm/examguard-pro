@@ -586,8 +586,11 @@
         <input
           type="password"
           id="teacherPinInput"
-          name="teacher_pin"
-          autocomplete="current-password"
+          name="egp_teacher_pin_field"
+          autocomplete="off"
+          data-lpignore="true"
+          data-1p-ignore="true"
+          data-form-type="other"
           maxlength="20"
           class="input-field"
           style="letter-spacing: 2px; font-weight: bold;"
@@ -669,6 +672,10 @@
           <div>
             <label style="font-size:0.76rem; color:#94a3b8;">Custom Short Code (Optional)</label>
             <input type="text" id="newSchoolCodeInput" class="input-field" style="margin-top:4px;" placeholder="Auto (e.g. AS2026)">
+          </div>
+          <div>
+            <label style="font-size:0.76rem; color:#94a3b8;">Teacher PIN / Password (Saved as Chosen)</label>
+            <input type="text" id="newSchoolPinInput" class="input-field" style="margin-top:4px;" placeholder="Enter teacher's PIN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
           </div>
           <button id="createSchoolLinkBtn" class="primary-btn" style="width:auto; padding:10px 18px;">Generate Link</button>
         </div>
@@ -885,7 +892,7 @@
             school_id: row.school_id,
             school_name: row.school_name,
             invite_code: row.invite_code,
-            pins: Array.from(new Set([...(existing?.pins || []), row.invite_code, "2026"]))
+            pins: Array.from(new Set([...(existing?.pins || []), row.invite_code].filter(Boolean)))
           };
         }
       }
@@ -900,7 +907,7 @@
         detectedDomainNote.innerHTML = `School Link Active: <strong style="color:#00f2fe;">${SCHOOLS[paramSchool].school_name}</strong>. Enter your Teacher PIN.`;
       } else if (paramSchool) {
         const readable = paramSchool.replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-        SCHOOLS[paramSchool] = { school_id: paramSchool, school_name: readable, invite_code: "2026", pins: ["2026"] };
+        SCHOOLS[paramSchool] = { school_id: paramSchool, school_name: readable, invite_code: "", pins: [] };
         populateSchoolDropdown(paramSchool);
         gateSchoolSelect.value = paramSchool;
         gateSchoolSelect.disabled = true;
@@ -990,14 +997,16 @@
     document.getElementById("createSchoolLinkBtn").addEventListener("click", async () => {
       const nameInput = document.getElementById("newSchoolNameInput");
       const codeInput = document.getElementById("newSchoolCodeInput");
-      const res = await registerNewSchoolFlow(nameInput.value, codeInput.value);
+      const pinInput = document.getElementById("newSchoolPinInput");
+      const res = await registerNewSchoolFlow(nameInput.value, codeInput.value, pinInput ? pinInput.value : "");
       if (res) {
         nameInput.value = "";
         codeInput.value = "";
+        if (pinInput) pinInput.value = "";
       }
     });
 
-    async function registerNewSchoolFlow(schoolName, customCode = "") {
+    async function registerNewSchoolFlow(schoolName, customCode = "", customPin = "") {
       try {
         const cleanedName = (schoolName || "").trim();
         if (!cleanedName) {
@@ -1025,7 +1034,7 @@
           school_id: schoolId,
           school_name: cleanedName,
           invite_code: inviteCode,
-          pins: [inviteCode, "2026"]
+          pins: [inviteCode].filter(Boolean)
         };
         populateSchoolDropdown(schoolId);
         renderGeneratedLinks(schoolId, cleanedName, inviteCode);
@@ -1092,7 +1101,7 @@
         .maybeSingle();
 
       const localSchool = SCHOOLS[selectedSchoolId];
-      if (data && (data.invite_code === enteredPin || enteredPin === "2026" || (localSchool && localSchool.pins.includes(enteredPin)))) {
+      if (data && data.invite_code && data.invite_code === enteredPin) {
         activeTenant = { school_id: data.school_id, school_name: data.school_name, invite_code: data.invite_code };
       } else if (localSchool && localSchool.pins.includes(enteredPin)) {
         activeTenant = { school_id: localSchool.school_id, school_name: localSchool.school_name, invite_code: localSchool.invite_code };
@@ -2079,5 +2088,18 @@ ${studentLink}`);
 })();
 </script>
 
+
+<script>
+(function() {
+  function clearPinFields() {
+    ["teacherPinInput", "newSchoolPinInput"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+  }
+  window.addEventListener("pagehide", clearPinFields);
+  window.addEventListener("beforeunload", clearPinFields);
+})();
+</script>
 </body>
 </html>
