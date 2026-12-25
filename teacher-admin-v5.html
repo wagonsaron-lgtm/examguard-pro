@@ -1,2112 +1,374 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Teacher Admin & CCTV Control Room — Multi-School SaaS</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExamGuard Pro — Instructor & Student Auth</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
-
     :root {
-      --bg-color: #070b14;
-      --card-bg: rgba(24, 36, 62, 0.54);
-      --glass-border: rgba(148, 163, 184, 0.25);
-      --accent: #22d3ee;
-      --accent-2: #60a5fa;
-      --accent-glow: rgba(34, 211, 238, 0.22);
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
-      --danger: #f43f5e;
-      --warning: #f59e0b;
-      --safe: #10b981;
-      --font-en: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-      --font-am: 'Noto Sans Ethiopic', 'Nyala', 'Abyssinica SIL', sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --bg-0: #050711;
+      --bg-1: #0b0f22;
+      --card: rgba(11, 15, 34, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --accent-2: #6d28d9;
+      --danger: #f87171;
+      --ok: #34d399;
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: var(--font-en), var(--font-am);
-      background-color: var(--bg-color);
-      background-image:
-        radial-gradient(circle at 14% 10%, rgba(34, 211, 238, 0.17), transparent 44%),
-        radial-gradient(circle at 86% 14%, rgba(59, 130, 246, 0.17), transparent 46%),
-        radial-gradient(circle at 50% 85%, rgba(34, 211, 238, 0.10), transparent 50%),
-        linear-gradient(180deg, #070b14 0%, #090e1a 100%);
-      color: var(--text-main);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
       min-height: 100vh;
-      padding: 20px;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    code, .link-code {
-      font-family: var(--font-mono);
-    }
-
-    .toast-stack {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 999;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(124, 58, 237, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(37, 99, 235, 0.16), transparent 45%),
+        var(--bg-0);
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      max-width: 390px;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
     }
-
-    .toast-card {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.94));
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-left: 4px solid var(--safe);
-      border-radius: 14px;
-      padding: 14px 16px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-      animation: slideIn 0.28s ease;
-    }
-
-    @keyframes slideIn {
-      from { transform: translateX(110%); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
-    }
-
-    .pin-gate {
-      max-width: 440px;
+    .auth-card {
       width: 100%;
-      margin-top: 48px;
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 20px;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
       padding: 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 15px;
-      backdrop-filter: blur(20px) saturate(140%);
-      -webkit-backdrop-filter: blur(20px) saturate(140%);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    .gate-title {
-      font-size: 1.28rem;
-      font-weight: 800;
-      background: linear-gradient(135deg, #f8fafc 0%, var(--accent) 55%, var(--accent-2) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .input-field, .select-field, .textarea-field {
-      background: rgba(7, 11, 20, 0.65);
-      border: 1px solid var(--glass-border);
-      color: var(--text-main);
-      padding: 10px 14px;
-      border-radius: 11px;
-      font-size: 0.92rem;
-      outline: none;
-      width: 100%;
-      font-family: inherit;
-      transition: all 0.2s ease;
-    }
-
-    .input-field:focus, .select-field:focus, .textarea-field:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
-    }
-
-    .pin-input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-      margin-top: 4px;
-    }
-
-    .pin-input-wrap .input-field {
-      padding-right: 46px;
-    }
-
-    .toggle-pin-btn {
-      position: absolute;
-      right: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      color: var(--text-main);
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 0.82rem;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.18s ease;
-    }
-
-    .toggle-pin-btn:hover {
-      border-color: var(--accent);
-      background: rgba(34, 211, 238, 0.12);
-    }
-
-    .select-field option {
-      background: #0f172a;
-      color: #f1f5f9;
-    }
-
-    .primary-btn {
-      padding: 12px 18px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-      color: #070b14;
-      font-weight: 800;
-      cursor: pointer;
-      font-size: 0.92rem;
-      font-family: inherit;
-      width: 100%;
-      box-shadow: 0 6px 24px rgba(34, 211, 238, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      transition: all 0.2s ease;
-    }
-
-    .primary-btn:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--glass-border);
-      color: var(--text-main);
-      padding: 8px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.82rem;
-      font-family: inherit;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-    }
-
-    .btn-secondary:hover {
-      border-color: rgba(34, 211, 238, 0.45);
-      background: rgba(34, 211, 238, 0.09);
-      box-shadow: 0 0 16px rgba(34, 211, 238, 0.14);
-    }
-
-    .btn-telegram {
-      background: rgba(38, 165, 228, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      color: #7dd3fc;
-    }
-
-    .btn-telegram:hover {
-      background: rgba(38, 165, 228, 0.24);
-      border-color: #38bdf8;
-    }
-
-    .dashboard-wrap {
-      display: none;
-      max-width: 1400px;
-      width: 100%;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      background: var(--card-bg);
-      padding: 16px 22px;
-      border-radius: 18px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    }
-
-    .school-pill {
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
-      font-weight: 700;
-      font-size: 0.82rem;
-      box-shadow: 0 0 16px rgba(16, 185, 129, 0.14);
-    }
-
-    .nav-tabs {
-      display: flex;
-      gap: 10px;
-      background: var(--card-bg);
-      padding: 8px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-      flex-wrap: wrap;
-    }
-
-    .tab-btn {
-      flex: 1;
-      min-width: 220px;
-      padding: 11px 16px;
-      border: 1px solid transparent;
-      border-radius: 12px;
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 700;
-      font-size: 0.92rem;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .tab-btn:hover {
-      color: var(--text-main);
-      background: rgba(255, 255, 255, 0.04);
-    }
-
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(96, 165, 250, 0.1));
-      border-color: rgba(34, 211, 238, 0.45);
-      color: var(--accent);
-      box-shadow: 0 0 20px rgba(34, 211, 238, 0.14);
-    }
-
-    .controls-bar {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card-bg);
-      padding: 14px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-    }
-
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-    }
-
-    .stat-card {
-      background: var(--card-bg);
-      padding: 16px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    }
-
-    .stat-label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .stat-val {
-      font-size: 1.6rem;
-      font-weight: 800;
-      color: var(--accent);
-      margin-top: 4px;
-    }
-
-    .completed-section {
-      background: var(--card-bg);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 16px;
-      padding: 16px 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .completed-list {
-      display: flex;
-      gap: 10px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-
-    .completed-chip {
-      min-width: 265px;
-      background: rgba(16, 185, 129, 0.09);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 12px;
-      padding: 11px 13px;
-      font-size: 0.82rem;
-    }
-
-    .cctv-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 14px;
-    }
-
-    .cctv-card {
-      background: var(--card-bg);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      border-radius: 16px;
-      overflow: hidden;
       backdrop-filter: blur(16px);
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
     }
-
-    .cctv-card:hover {
-      transform: translateY(-2px);
+    h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .back-link {
+      display: inline-block;
+      margin-top: 16px;
+      margin-bottom: 18px;
+      color: #818cf8;
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
     }
-
-    .cctv-card.normal-feed {
-      border-color: var(--glass-border);
-    }
-
-    .cctv-card.completed-feed {
-      border: 1.5px solid rgba(16, 185, 129, 0.6);
-      box-shadow: 0 0 24px rgba(16, 185, 129, 0.12);
-    }
-
-    .cctv-card img {
-      width: 100%;
-      height: 165px;
-      object-fit: cover;
-      background: #05080f;
-    }
-
-    .cctv-body {
-      padding: 12px 14px;
-      font-size: 0.82rem;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .risk-tag {
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-weight: 700;
-      font-size: 0.72rem;
-      background: rgba(244, 63, 94, 0.16);
-      color: #fda4af;
-    }
-
-    .risk-tag.safe {
-      background: rgba(34, 211, 238, 0.14);
-      color: var(--accent);
-    }
-
-    .risk-tag.done {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-    }
-
-    .builder-grid {
-      display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 16px;
-    }
-
-    @media (max-width: 980px) {
-      .builder-grid { grid-template-columns: 1fr; }
-    }
-
-    .panel-box {
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      padding: 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .mode-switch {
+    .role-toggle {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
+      margin-bottom: 18px;
     }
-
-    .mode-card {
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--glass-border);
-      background: rgba(7, 11, 20, 0.5);
+    .role-btn {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-weight: 700;
       cursor: pointer;
-      text-align: center;
+    }
+    .role-btn.active {
+      border-color: #8b5cf6;
+      color: #fff;
+      background: rgba(124, 58, 237, 0.22);
+      box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35);
+    }
+    .field { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.72rem;
       font-weight: 700;
-      font-size: 0.88rem;
-      transition: all 0.2s ease;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      margin-bottom: 6px;
     }
-
-    .mode-card:hover {
-      border-color: rgba(34, 211, 238, 0.35);
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(9, 13, 28, 0.9);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
     }
-
-    .mode-card.selected {
-      border-color: rgba(34, 211, 238, 0.55);
-      background: rgba(34, 211, 238, 0.12);
-      color: var(--accent);
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.14);
-    }
-
-    .answer-grid {
+    input:focus, select:focus { border-color: #8b5cf6; }
+    .rules {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-      gap: 8px;
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 10px;
-      background: rgba(7, 11, 20, 0.55);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 16px;
     }
-
-    .ans-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      padding: 7px 10px;
-      border-radius: 9px;
-      font-size: 0.82rem;
-    }
-
-    .ans-item select {
-      background: #0b1120;
-      color: var(--accent);
-      border: 1px solid rgba(34, 211, 238, 0.38);
-      border-radius: 7px;
-      padding: 3px 6px;
-      font-weight: 700;
-      font-family: inherit;
-    }
-
-    .text-q-card {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--glass-border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-bottom: 10px;
-    }
-
-    .published-exam-item {
-      background: rgba(34, 211, 238, 0.06);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .school-gen-box {
-      background: var(--card-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 18px;
-      padding: 16px 20px;
-      backdrop-filter: blur(18px) saturate(140%);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-      display: flex;
-      flex-direction: column;
+    .rules .ok { color: var(--ok); }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
       gap: 10px;
     }
-
-    .invite-result-card {
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.82rem;
+    .submit-btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.98rem;
+      cursor: pointer;
+      margin-top: 6px;
     }
-
-    .link-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
+    .switch-text {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
     }
-
-    .link-code {
-      flex: 1;
-      min-width: 220px;
-      background: rgba(7, 11, 20, 0.72);
-      border: 1px solid var(--glass-border);
-      padding: 8px 11px;
-      border-radius: 9px;
-      color: var(--accent);
-      font-size: 0.78rem;
-      word-break: break-all;
+    .switch-text a { color: #818cf8; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .msg {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: none;
     }
+    .msg.err { display: block; background: rgba(248, 113, 113, 0.14); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.35); }
+    .msg.ok { display: block; background: rgba(52, 211, 153, 0.14); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
+  <main class="auth-card">
+    <!-- SIGN UP VIEW -->
+    <section id="signupView">
+      <h1>Create your account</h1>
+      <p class="subtitle">Choose your role to get started.</p>
+      <a class="back-link" href="index.html">&larr; Back to Home</a>
 
-  <div id="toastStack" class="toast-stack"></div>
-
-  <!-- =========================================================
-       DOMAIN-AWARE SHORT TEACHER PIN GATE (4-6 CHARS)
-       ========================================================= -->
-  <div id="pinGate" class="pin-gate">
-    <div class="gate-title">🛡️ Teacher Admin & CCTV Portal</div>
-    <div id="detectedDomainNote" style="font-size: 0.84rem; color: #a0aec0; line-height: 1.45;">
-      Select a registered school or enter a school code...
-    </div>
-
-    <div id="schoolSelectorGroup">
-      <label style="font-size: 0.78rem; color: #94a3b8;">School Tenant (Existing Schools)</label>
-      <select id="gateSchoolSelect" class="select-field" style="margin-top: 4px;">
-      </select>
-    </div>
-
-    <div>
-      <label for="teacherPinInput" style="font-size: 0.78rem; color: #94a3b8;">Teacher Access PIN / School Code</label>
-      <div class="pin-input-wrap">
-        <input
-          type="password"
-          id="teacherPinInput"
-          name="egp_teacher_pin_field"
-          autocomplete="off"
-          data-lpignore="true"
-          data-1p-ignore="true"
-          data-form-type="other"
-          maxlength="20"
-          class="input-field"
-          style="letter-spacing: 2px; font-weight: bold;"
-        >
-        <button type="button" id="togglePinBtn" class="toggle-pin-btn" title="Show / Hide PIN" aria-label="Show or hide PIN">👁️</button>
+      <div class="role-toggle">
+        <button type="button" class="role-btn" data-role="student">Student</button>
+        <button type="button" class="role-btn active" data-role="instructor">Instructor</button>
       </div>
-      <div style="font-size: 0.71rem; color: #94a3b8; margin-top: 4px;">
-        Browser password managers can save/autofill this PIN — lock/clear credentials on shared lab PCs after use.
-      </div>
-    </div>
 
-    <div id="pinError" style="color: var(--danger); font-size: 0.8rem; display: none;">
-      Incorrect Teacher PIN for this school.
-    </div>
-
-    <button id="unlockPortalBtn" class="primary-btn">Enter Teacher Control Room</button>
-
-    <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="font-size: 0.8rem; font-weight: bold; color: var(--accent);">
-        ➕ አዲስ ትምህርት ቤት መመዝገብ & ሊንክ ማውጣት (New School)
-      </div>
-      <div style="font-size: 0.74rem; color: #94a3b8;">
-        ከከራንዮ እና ከኦሜጋ ውጪ አዲስ ትምህርት ቤት (ለምሳሌ <strong>Addis Swa</strong>) ስሙን አስገብተው ወዲያውኑ ኮድ እና የመጋበዣ ሊንክ ያውጡ።
-      </div>
-      <input type="text" id="gateNewSchoolName" class="input-field" placeholder="አዲስ ትምህርት ቤት ስም (e.g. Addis Swa)">
-      <input type="text" id="gateNewSchoolPin" class="input-field" placeholder="Teacher PIN / Password" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
-      <button type="button" id="gateCreateSchoolBtn" class="btn-secondary" style="width:100%; justify-content:center; border-color: var(--safe); color: var(--safe);">
-        ✨ Sign Up School with PIN
-      </button>
-      <div id="gateGeneratedSchoolBox"></div>
-    </div>
-
-    
-
-
-    <div style="font-size: 0.74rem; color: #64748b; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-    </div>
-  </div>
-
-  <!-- =========================================================
-       MAIN TEACHER CONTROL ROOM (2 TABS IN 1 PORTAL)
-       ========================================================= -->
-  <div id="dashboardWrap" class="dashboard-wrap">
-    <div class="topbar">
-      <div>
-        <div style="font-size: 1.15rem; font-weight: bold; color: var(--accent);">
-          🎓 TEACHER EXAM & CCTV CONTROL ROOM
+      <form id="signupForm" autocomplete="off" data-form-type="other">
+        <div class="field">
+          <label for="fullName">Full Name</label>
+          <input id="fullName" type="text" required placeholder="Abebe Bikila" autocomplete="off" />
         </div>
-        <div style="font-size: 0.78rem; color: #94a3b8;">
-          Publish PDF / Text Exams & Monitor Live Student CCTV Feeds in One Place
+
+        <div class="field">
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" required placeholder="instructor@school.edu.et" autocomplete="off" />
         </div>
-      </div>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <span id="activeSchoolPill" class="school-pill">🏫 School: —</span>
-        <button id="copyStudentLinkBtn" class="btn-secondary">🔗 Copy Student Exam Link</button>
-        <a id="topbarTelegramShareBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
-        <button id="logoutBtn" class="btn-secondary" style="border-color: var(--danger); color: #ff8a80;">Lock Portal</button>
-      </div>
-    </div>
 
-
-    <!-- DYNAMIC SCHOOL & INVITE LINK GENERATOR -->
-    <div class="school-gen-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          <strong style="color:var(--accent); font-size:0.95rem;">🏫 Add New School & Auto-Generate Invite Link</strong>
-          <div style="font-size:0.76rem; color:#94a3b8;">
-            Enter a new school name (e.g. <strong>Addis Swa</strong>) — the system auto-creates its tenant ID, PIN/invite code, and dedicated student/teacher links.
-          </div>
+        <div class="field">
+          <label for="signupPassword">Password</label>
+          <input id="signupPassword" type="password" required autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" />
         </div>
-        <button id="toggleNewSchoolBtn" class="btn-secondary">+ Register New School</button>
-      </div>
 
-      <div id="newSchoolFormPanel" style="display:none; flex-direction:column; gap:10px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08);">
-        <div style="display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; align-items:end;">
+        <div class="rules" id="pwRules">
+          <span data-rule="len">&times; At least 8 characters</span>
+          <span data-rule="low">&times; A lowercase letter</span>
+          <span data-rule="up">&times; An uppercase letter</span>
+          <span data-rule="num">&times; A number</span>
+        </div>
+
+        <div id="instructorFields" class="field grid-3">
           <div>
-            <label style="font-size:0.76rem; color:#94a3b8;">School Name</label>
-            <input type="text" id="newSchoolNameInput" class="input-field" style="margin-top:4px;" placeholder="e.g. Addis Swa">
-          </div>
-          <div>
-            <label style="font-size:0.76rem; color:#94a3b8;">Custom Short Code (Optional)</label>
-            <input type="text" id="newSchoolCodeInput" class="input-field" style="margin-top:4px;" placeholder="Auto (e.g. AS2026)">
-          </div>
-          <div>
-            <label style="font-size:0.76rem; color:#94a3b8;">Teacher PIN / Password (Saved as Chosen)</label>
-            <input type="text" id="newSchoolPinInput" class="input-field" style="margin-top:4px;" placeholder="Enter teacher's PIN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
-          </div>
-          <button id="createSchoolLinkBtn" class="primary-btn" style="width:auto; padding:10px 18px;">Generate Link</button>
-        </div>
-        <div id="generatedLinksBox"></div>
-      </div>
-    </div>
-
-    <!-- 2-TAB SWITCHER -->
-    <div class="nav-tabs">
-      <button id="tabCCTVBtn" class="tab-btn active">📹 1. Live Student CCTV & Results Monitor</button>
-      <button id="tabExamBtn" class="tab-btn">📝 2. Exam Builder & PDF Uploader (ፈተና መውጫ)</button>
-    </div>
-
-    <!-- =========================================================
-         TAB 1: LIVE CCTV & COMPLETION NOTIFICATIONS
-         ========================================================= -->
-    <div id="cctvTabSection" style="display: flex; flex-direction: column; gap: 16px;">
-      <div class="controls-bar">
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-          <input type="text" id="searchInput" class="input-field" style="width: 240px;" placeholder="🔍 Search student name...">
-          <select id="filterModeSelect" class="select-field" style="width: auto;">
-            <option value="all">All Feeds (CCTV + Completed + Violations)</option>
-            <option value="completed">✅ Completed Exams Only</option>
-            <option value="violations">⚠️ Violations Only (>=70% Risk)</option>
-            <option value="critical">🚨 Critical Only (>=85% Risk)</option>
-          </select>
-          <button id="refreshBtn" class="btn-secondary">🔄 Refresh</button>
-        </div>
-        <div style="font-size: 0.8rem; color: var(--safe); font-weight: bold;">
-          ● Tenant Isolation Active (Only your school's students shown)
-        </div>
-      </div>
-
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-label">Exams Completed & Submitted</div>
-          <div id="statCompleted" class="stat-val" style="color: var(--safe);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Violation Alerts (>=70% Risk)</div>
-          <div id="statViolations" class="stat-val" style="color: var(--danger);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Active Students Monitored</div>
-          <div id="statStudents" class="stat-val" style="color: var(--warning);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total Captured Frames</div>
-          <div id="statTotal" class="stat-val">0</div>
-        </div>
-      </div>
-
-      <div class="completed-section">
-        <div style="font-weight: bold; font-size: 0.9rem; color: var(--safe);">
-          ✅ Live Exam Completion Notifications (ጨርሰው ያስረከቡ ተማሪዎች)
-        </div>
-        <div id="completedList" class="completed-list">
-          <div style="font-size: 0.8rem; color: #94a3b8;">No student has submitted their exam yet...</div>
-        </div>
-      </div>
-
-      <div id="cctvGrid" class="cctv-grid">
-        <div style="color: #94a3b8;">Loading school student feeds...</div>
-      </div>
-    </div>
-
-    <!-- =========================================================
-         TAB 2: EXAM BUILDER & LOCKED PDF UPLOADER
-         ========================================================= -->
-    <div id="examTabSection" style="display: none;">
-      <div class="builder-grid">
-        <!-- Left: Create / Upload Exam -->
-        <div class="panel-box">
-          <div style="font-weight: bold; font-size: 1.05rem; color: var(--accent);">
-            📤 Publish New Exam to Students
-          </div>
-
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
-            <div>
-              <label style="font-size: 0.78rem; color: #94a3b8;">Exam Title / Subject</label>
-              <input type="text" id="examTitleInput" class="input-field" style="margin-top: 4px;" placeholder="e.g. Grade 12 Physics Mid-Exam">
-            </div>
-            <div>
-              <label style="font-size: 0.78rem; color: #94a3b8;">Duration (Minutes)</label>
-              <input type="number" id="examDurationInput" class="input-field" style="margin-top: 4px;" value="10" min="1" max="180">
-            </div>
-          </div>
-
-          <div class="mode-switch">
-            <div id="modePdfBtn" class="mode-card selected">📄 Upload Locked PDF + A/B/C/D Sheet</div>
-            <div id="modeTextBtn" class="mode-card">✍️ Type / Paste Questions Directly</div>
-          </div>
-
-          <!-- PDF MODE -->
-          <div id="pdfBuilderArea" style="display: flex; flex-direction: column; gap: 12px;">
-            <div style="background: rgba(0, 242, 254, 0.06); border: 1px dashed rgba(0, 242, 254, 0.4); padding: 14px; border-radius: 12px;">
-              <label style="font-weight: bold; font-size: 0.85rem; color: #e2e8f0; display: block; margin-bottom: 6px;">
-                1. Select Exam PDF File (Read-Only / Non-Editable on Student Side):
-              </label>
-              <input type="file" id="pdfFileInput" accept="application/pdf" style="color: #cbd5e1; font-size: 0.85rem;">
-              <div id="pdfFileStatus" style="font-size: 0.76rem; color: #94a3b8; margin-top: 6px;">
-                Students will view this locked PDF alongside A, B, C, D answer buttons.
-              </div>
-            </div>
-
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-              <label style="font-size: 0.84rem; color: #e2e8f0; font-weight: bold;">
-                2. Number of Questions & Answer Key (A/B/C/D):
-              </label>
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 0.78rem; color: #94a3b8;">Total Qs:</span>
-                <input type="number" id="pdfQuestionCount" class="input-field" style="width: 75px; padding: 6px 8px;" value="10" min="1" max="100">
-              </div>
-            </div>
-
-            <div id="pdfAnswerKeyGrid" class="answer-grid"></div>
-          </div>
-
-          <!-- TEXT / PASTE MCQ MODE -->
-          <div id="textBuilderArea" style="display: none; flex-direction: column; gap: 10px;">
-            <div id="textQuestionsContainer" style="max-height: 360px; overflow-y: auto; padding-right: 4px;"></div>
-            <button id="addTextQuestionBtn" class="btn-secondary" style="width: 100%; justify-content: center; border-style: dashed;">
-              + Add Another Question
-            </button>
-          </div>
-
-          <button id="publishExamBtn" class="primary-btn" style="background: linear-gradient(90deg, #00e676, #00b0ff); margin-top: 4px;">
-            🚀 Publish Exam Live to Students Now
-          </button>
-        </div>
-
-        <!-- Right: Active & Published Exams for this School -->
-        <div class="panel-box">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="font-weight: bold; font-size: 1.05rem; color: var(--safe);">
-              📚 Published Exams (School Archive)
-            </div>
-            <button id="refreshExamsBtn" class="btn-secondary">🔄</button>
-          </div>
-          <div style="font-size: 0.8rem; color: #94a3b8;">
-            The <strong>Active</strong> exam automatically loads on your school's Student Exam Portal.
-          </div>
-          <div id="publishedExamsList" style="display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto;">
-            <div style="color: #94a3b8; font-size: 0.84rem;">Loading published exams...</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-
-    const SUPABASE_URL = "https://lsgrggezwkqhlthvfldd.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_E7NfqKCWaf3FvSvqvYQoQg_5z5B57by";
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-    const DEFAULT_SCHOOLS = {
-    };
-
-    let SCHOOLS = { ...DEFAULT_SCHOOLS };
-      const safeStorage = {
-        get(k) { try { return safeStorage.get(k); } catch (_) { return null; } },
-        set(k, v) { try { safeStorage.set(k, v); } catch (_) {} },
-        remove(k) { try { safeStorage.remove(k); } catch (_) {} }
-      };
-    let activeTenant = null;
-    let schoolRecords = [];
-
-    const pinGate = document.getElementById("pinGate");
-    const dashboardWrap = document.getElementById("dashboardWrap");
-    const detectedDomainNote = document.getElementById("detectedDomainNote");
-    const gateSchoolSelect = document.getElementById("gateSchoolSelect");
-    const teacherPinInput = document.getElementById("teacherPinInput");
-    const togglePinBtn = document.getElementById("togglePinBtn");
-    const pinError = document.getElementById("pinError");
-    const unlockPortalBtn = document.getElementById("unlockPortalBtn");
-    const activeSchoolPill = document.getElementById("activeSchoolPill");
-    const topbarTelegramShareBtn = document.getElementById("topbarTelegramShareBtn");
-
-    togglePinBtn.addEventListener("click", () => {
-      const isPassword = teacherPinInput.type === "password";
-      teacherPinInput.type = isPassword ? "text" : "password";
-      togglePinBtn.textContent = isPassword ? "🙈" : "👁️";
-    });
-
-    const host = window.location.hostname.toLowerCase();
-    const urlParams = new URLSearchParams(window.location.search);
-    const paramSchool = urlParams.get("school");
-
-    
-
-    function populateSchoolDropdown(selectedId = null) {
-      const currentVal = selectedId || gateSchoolSelect.value || "keranio_school";
-      gateSchoolSelect.innerHTML = Object.values(SCHOOLS).map(s =>
-        `<option value="${s.school_id}">🏫 ${s.school_name}</option>`
-      ).join("");
-      if (SCHOOLS[currentVal]) {
-        gateSchoolSelect.value = currentVal;
-      }
-    }
-
-    async function loadSchoolsFromSupabase() {
-      const { data } = await supabase
-        .from("school_invites")
-        .select("school_id, school_name, invite_code, is_active")
-        .eq("is_active", true);
-
-      SCHOOLS = { ...DEFAULT_SCHOOLS };
-      if (Array.isArray(data)) {
-        for (const row of data) {
-          const existing = SCHOOLS[row.school_id];
-          SCHOOLS[row.school_id] = {
-            school_id: row.school_id,
-            school_name: row.school_name,
-            invite_code: row.invite_code,
-            pins: Array.from(new Set([...(existing?.pins || []), row.invite_code].filter(Boolean)))
-          };
-        }
-      }
-      populateSchoolDropdown(paramSchool || null);
-      applyDomainOrQueryLock();
-    }
-
-    function applyDomainOrQueryLock() {
-      if (paramSchool && SCHOOLS[paramSchool]) {
-        gateSchoolSelect.value = paramSchool;
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `School Link Active: <strong style="color:#00f2fe;">${SCHOOLS[paramSchool].school_name}</strong>. Enter your Teacher PIN.`;
-      } else if (paramSchool) {
-        const readable = paramSchool.replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-        SCHOOLS[paramSchool] = { school_id: paramSchool, school_name: readable, invite_code: "", pins: [] };
-        populateSchoolDropdown(paramSchool);
-        gateSchoolSelect.value = paramSchool;
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.innerHTML = `School Link Active: <strong style="color:#00f2fe;">${readable}</strong>. Enter your Teacher PIN.`;
-      } else if (host.includes("omega")) {
-        gateSchoolSelect.value = "omega_school";
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.textContent = "Enter your Teacher PIN to open the control room.";
-      } else if (host.includes("keranio")) {
-        gateSchoolSelect.value = "keranio_school";
-        gateSchoolSelect.disabled = true;
-        detectedDomainNote.textContent = "Enter your Teacher PIN to open the control room.";
-      } else {
-        detectedDomainNote.innerHTML = `Select your School Tenant (or register a new school inside the portal) and enter your Teacher PIN.`;
-      }
-    }
-
-    loadSchoolsFromSupabase();
-
-    function slugifySchoolId(name) {
-      const cleaned = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-      return cleaned || ("school_" + Date.now().toString().slice(-4));
-    }
-
-    function generateInviteCode(name) {
-      const prefix = (name.replace(/[^a-zA-Z]/g, "").slice(0, 2) || "SC").toUpperCase();
-      const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-      return `${prefix}2026-${rand}`;
-    }
-
-    function getStudentExamUrl(schoolId) {
-      const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf("/"));
-      return `${baseDir}/student-exam-v5.html?school=${encodeURIComponent(schoolId)}`;
-    }
-
-    function getTeacherPortalUrl(schoolId) {
-      const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf("/"));
-      return `${baseDir}/teacher-admin-v5.html?school=${encodeURIComponent(schoolId)}`;
-    }
-
-    function buildTelegramShareUrl(targetUrl, shareText) {
-      return `https://t.me/share/url?url=${encodeURIComponent(targetUrl)}&text=${encodeURIComponent(shareText)}`;
-    }
-
-    function renderGeneratedLinks(schoolId, schoolName, inviteCode) {
-      const studentExamUrl = getStudentExamUrl(schoolId);
-      const teacherScopedUrl = getTeacherPortalUrl(schoolId);
-      const studentTgUrl = buildTelegramShareUrl(
-        studentExamUrl,
-        `🏫 ${schoolName} — Student Exam Portal Link: ${studentExamUrl}`
-      );
-      const teacherTgUrl = buildTelegramShareUrl(
-        teacherScopedUrl,
-        `🛡️ ${schoolName} — Teacher Portal Link (Teacher PIN: ${inviteCode}): ${teacherScopedUrl}`
-      );
-
-      const box = document.getElementById("generatedLinksBox");
-      if (!box) return;
-      box.innerHTML = `
-        <div class="invite-result-card">
-          <div><strong style="color:var(--safe);">✓ Ready: ${schoolName}</strong> (ID: <code>${schoolId}</code> • <strong>Teacher-Only PIN:</strong> <code>${inviteCode}</code>)</div>
-          <div>
-            <div style="font-size:0.74rem; color:#cbd5e1; margin-bottom:3px;">Student Exam Link (School-scoped only):</div>
-            <div class="link-row">
-              <div class="link-code" id="studentInviteCodeText">${studentExamUrl}</div>
-              <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('studentInviteCodeText').textContent)">Copy Student Link</button>
-              <a href="${studentTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:0.74rem; color:#cbd5e1; margin-bottom:3px;">Teacher Portal Link (Requires Teacher PIN <code>${inviteCode}</code>):</div>
-            <div class="link-row">
-              <div class="link-code" id="teacherScopedCodeText">${teacherScopedUrl}</div>
-              <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('teacherScopedCodeText').textContent)">Copy Teacher Link</button>
-              <a href="${teacherTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    document.getElementById("toggleNewSchoolBtn").addEventListener("click", () => {
-      const panel = document.getElementById("newSchoolFormPanel");
-      panel.style.display = panel.style.display === "none" ? "flex" : "none";
-    });
-
-    document.getElementById("createSchoolLinkBtn").addEventListener("click", async () => {
-      const nameInput = document.getElementById("newSchoolNameInput");
-      const codeInput = document.getElementById("newSchoolCodeInput");
-      const pinInput = document.getElementById("newSchoolPinInput");
-      const res = await registerNewSchoolFlow(nameInput.value, codeInput.value, pinInput ? pinInput.value : "");
-      if (res) {
-        nameInput.value = "";
-        codeInput.value = "";
-        if (pinInput) pinInput.value = "";
-      }
-    });
-
-    async function registerNewSchoolFlow(schoolName, customCode = "", customPin = "") {
-      try {
-        const cleanedName = (schoolName || "").trim();
-        if (!cleanedName) {
-          alert("እባክዎ የትምህርት ቤቱን ስም ያስገቡ (ለምሳሌ Addis Swa)።");
-          return null;
-        }
-
-        const schoolId = slugifySchoolId(cleanedName);
-        const chosenPin = (customPin || "").trim();
-        if (!chosenPin) {
-          alert("እባክዎ መምህሩ/ዳይሬክተሩ የሚጠቀምበትን PIN / Password ያስገቡ።");
-          return null;
-        }
-        const inviteCode = chosenPin;
-
-        try {
-          await supabase
-            .from("school_invites")
-            .upsert([{
-              school_id: schoolId,
-              school_name: cleanedName,
-              invite_code: inviteCode,
-              is_active: true
-            }], { onConflict: "school_id" });
-        } catch (dbErr) {
-          console.warn("Supabase offline/fallback mode:", dbErr);
-        }
-
-        SCHOOLS[schoolId] = {
-          school_id: schoolId,
-          school_name: cleanedName,
-          invite_code: inviteCode,
-          pins: [inviteCode].filter(Boolean)
-        };
-        populateSchoolDropdown(schoolId);
-        renderGeneratedLinks(schoolId, cleanedName, inviteCode);
-
-        const studentExamUrl = getStudentExamUrl(schoolId);
-        const teacherScopedUrl = getTeacherPortalUrl(schoolId);
-        const studentTgUrl = buildTelegramShareUrl(
-          studentExamUrl,
-          `🏫 ${cleanedName} — Student Exam Link: ${studentExamUrl}`
-        );
-
-        const gateBox = document.getElementById("gateGeneratedSchoolBox");
-        if (gateBox) {
-          gateBox.innerHTML = `
-            <div class="invite-result-card">
-              <div><strong style="color:var(--safe);">✓ ${cleanedName} ተመዝግቧል!</strong></div>
-              <div>Teacher PIN (ለአስተማሪ ብቻ): <code>${inviteCode}</code></div>
-              <div>
-                <div style="font-size:0.72rem; color:#cbd5e1;">Student Exam Link (ለተማሪ):</div>
-                <div class="link-code" id="gateStudentLink">${studentExamUrl}</div>
-                <div class="link-row" style="margin-top:6px;">
-                  <button type="button" class="btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('gateStudentLink').textContent)">Copy Student Link</button>
-                  <a href="${studentTgUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary btn-telegram">✈️ Send to Telegram</a>
-                </div>
-              </div>
-              <div>
-                <div style="font-size:0.72rem; color:#cbd5e1;">Teacher Portal Link:</div>
-                <div class="link-code" id="gateTeacherLink">${teacherScopedUrl}</div>
-              </div>
-            </div>
-          `;
-        }
-
-        if (teacherPinInput) teacherPinInput.value = inviteCode;
-        if (pinError) pinError.style.display = "none";
-        return { schoolId, cleanedName, inviteCode };
-      } catch (err) {
-        console.error("registerNewSchoolFlow error:", err);
-        alert("Error creating school: " + err.message);
-        return null;
-      }
-    }
-
-    
-    gateSchoolSelect?.addEventListener("change", () => {
-    });
-
-    document.getElementById("gateCreateSchoolBtn")?.addEventListener("click", async () => {
-      const inp = document.getElementById("gateNewSchoolName");
-      const pinInp = document.getElementById("gateNewSchoolPin");
-      const res = await registerNewSchoolFlow(inp?.value || "", "", pinInp?.value || "");
-      if (res) { if (inp) inp.value = ""; if (pinInp) pinInp.value = ""; }
-    });
-
-    async function unlockTeacherPortal() {
-      const selectedSchoolId = gateSchoolSelect.value;
-      const enteredPin = teacherPinInput.value.trim();
-      if (!enteredPin) return;
-
-      const { data } = await supabase
-        .from("school_invites")
-        .select("school_id, school_name, invite_code")
-        .eq("school_id", selectedSchoolId)
-        .eq("is_active", true)
-        .maybeSingle();
-
-      const localSchool = SCHOOLS[selectedSchoolId];
-      if (data && data.invite_code && String(data.invite_code) === enteredPin) {
-        activeTenant = { school_id: data.school_id, school_name: data.school_name, invite_code: data.invite_code };
-      } else if (localSchool && localSchool.pins.includes(enteredPin)) {
-        activeTenant = { school_id: localSchool.school_id, school_name: localSchool.school_name, invite_code: localSchool.invite_code };
-      } else {
-        pinError.style.display = "block";
-        return;
-      }
-
-      safeStorage.set("teacher_tenant", JSON.stringify(activeTenant));
-      enterDashboard();
-    }
-
-    function enterDashboard() {
-      pinError.style.display = "none";
-      pinGate.style.display = "none";
-      dashboardWrap.style.display = "flex";
-      activeSchoolPill.textContent = `🏫 School: ${activeTenant.school_name}`;
-      const studentLink = getStudentExamUrl(activeTenant.school_id);
-      topbarTelegramShareBtn.href = buildTelegramShareUrl(
-        studentLink,
-        `🏫 ${activeTenant.school_name} — Exam Portal Link: ${studentLink}`
-      );
-
-      loadSchoolFeeds();
-      loadPublishedExams();
-      subscribeToSchoolRealtime();
-    }
-
-    // Auto-restore session if already unlocked in this tab
-    const savedSession = safeStorage.get("teacher_tenant");
-    if (savedSession) {
-      try {
-        activeTenant = JSON.parse(savedSession);
-        if (activeTenant && activeTenant.school_id) {
-          enterDashboard();
-        }
-      } catch (e) {}
-    }
-
-    unlockPortalBtn.addEventListener("click", unlockTeacherPortal);
-    teacherPinInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") unlockTeacherPortal();
-    });
-
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      safeStorage.remove("teacher_tenant");
-      activeTenant = null;
-      teacherPinInput.value = "";
-      dashboardWrap.style.display = "none";
-      pinGate.style.display = "flex";
-    });
-
-    document.getElementById("copyStudentLinkBtn").addEventListener("click", () => {
-      if (!activeTenant) return;
-      const studentLink = getStudentExamUrl(activeTenant.school_id);
-      navigator.clipboard.writeText(studentLink).then(() => {
-        alert(`Student Exam Link for ${activeTenant.school_name} copied:
-${studentLink}`);
-      });
-    });
-
-    // ==========================================
-    // 2. TAB SWITCHING
-    // ==========================================
-    const tabCCTVBtn = document.getElementById("tabCCTVBtn");
-    const tabExamBtn = document.getElementById("tabExamBtn");
-    const cctvTabSection = document.getElementById("cctvTabSection");
-    const examTabSection = document.getElementById("examTabSection");
-
-    tabCCTVBtn.addEventListener("click", () => {
-      tabCCTVBtn.classList.add("active");
-      tabExamBtn.classList.remove("active");
-      cctvTabSection.style.display = "flex";
-      examTabSection.style.display = "none";
-    });
-
-    tabExamBtn.addEventListener("click", () => {
-      tabExamBtn.classList.add("active");
-      tabCCTVBtn.classList.remove("active");
-      examTabSection.style.display = "block";
-      cctvTabSection.style.display = "none";
-    });
-
-    // ==========================================
-    // 3. EXAM BUILDER (LOCKED PDF + A/B/C/D OR TEXT)
-    // ==========================================
-    let builderMode = "pdf";
-    let uploadedPdfBase64 = null;
-
-    const modePdfBtn = document.getElementById("modePdfBtn");
-    const modeTextBtn = document.getElementById("modeTextBtn");
-    const pdfBuilderArea = document.getElementById("pdfBuilderArea");
-    const textBuilderArea = document.getElementById("textBuilderArea");
-    const pdfFileInput = document.getElementById("pdfFileInput");
-    const pdfFileStatus = document.getElementById("pdfFileStatus");
-    const pdfQuestionCount = document.getElementById("pdfQuestionCount");
-    const pdfAnswerKeyGrid = document.getElementById("pdfAnswerKeyGrid");
-    const textQuestionsContainer = document.getElementById("textQuestionsContainer");
-    const publishExamBtn = document.getElementById("publishExamBtn");
-
-    modePdfBtn.addEventListener("click", () => {
-      builderMode = "pdf";
-      modePdfBtn.classList.add("selected");
-      modeTextBtn.classList.remove("selected");
-      pdfBuilderArea.style.display = "flex";
-      textBuilderArea.style.display = "none";
-    });
-
-    modeTextBtn.addEventListener("click", () => {
-      builderMode = "text";
-      modeTextBtn.classList.add("selected");
-      modePdfBtn.classList.remove("selected");
-      textBuilderArea.style.display = "flex";
-      pdfBuilderArea.style.display = "none";
-    });
-
-    function syncPdfAnswerOptions(qNum) {
-      const typeSel = document.getElementById(`pdf_qtype_${qNum}`);
-      const ansSel = document.getElementById(`pdf_ans_${qNum}`);
-      if (!typeSel || !ansSel) return;
-      const prevVal = ansSel.value;
-      if (typeSel.value === "tf") {
-        ansSel.innerHTML = `
-          <option value="0">True</option>
-          <option value="1">False</option>
-        `;
-        ansSel.value = (prevVal === "0" || prevVal === "1") ? prevVal : "0";
-      } else {
-        ansSel.innerHTML = `
-          <option value="0">A</option>
-          <option value="1">B</option>
-          <option value="2">C</option>
-          <option value="3">D</option>
-        `;
-        if (["0", "1", "2", "3"].includes(prevVal)) ansSel.value = prevVal;
-      }
-    }
-
-    function renderPdfAnswerGrid() {
-      const count = Math.max(1, Math.min(100, parseInt(pdfQuestionCount.value, 10) || 10));
-      let html = "";
-      for (let i = 1; i <= count; i++) {
-        html += `
-          <div class="ans-item" style="flex-direction:column; align-items:stretch; gap:5px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong>Q${i}</strong>
-              <select id="pdf_qtype_${i}" onchange="window.__syncPdfQ(${i})" style="font-size:0.72rem; padding:2px 4px;">
-                <option value="mcq">MCQ</option>
-                <option value="tf">T/F</option>
-              </select>
-            </div>
-            <select id="pdf_ans_${i}">
-              <option value="0">A</option>
-              <option value="1">B</option>
-              <option value="2">C</option>
-              <option value="3">D</option>
+            <label for="teachingGrade">Teaching Grade</label>
+            <select id="teachingGrade">
+              <option>Grade 9</option>
+              <option>Grade 10</option>
+              <option selected>Grade 11</option>
+              <option>Grade 12</option>
             </select>
           </div>
-        `;
-      }
-      pdfAnswerKeyGrid.innerHTML = html;
-    }
-    window.__syncPdfQ = syncPdfAnswerOptions;
-    pdfQuestionCount.addEventListener("input", renderPdfAnswerGrid);
-    renderPdfAnswerGrid();
-
-    pdfFileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      if (file.size > 6 * 1024 * 1024) {
-        alert("Please upload a PDF smaller than 6 MB.");
-        pdfFileInput.value = "";
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        uploadedPdfBase64 = reader.result;
-        pdfFileStatus.innerHTML = `<span style="color:#00e676; font-weight:bold;">✓ Loaded: ${file.name} (${Math.round(file.size / 1024)} KB) — Ready to lock & publish</span>`;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    // Text Question Builder (MCQ + True/False)
-    let textQIndex = 0;
-    function toggleTextCardType(cardEl) {
-      const qType = cardEl.querySelector(".tq-type").value;
-      const optsBox = cardEl.querySelector(".tq-options-grid");
-      const corrSel = cardEl.querySelector(".tq-correct");
-      if (qType === "tf") {
-        optsBox.style.display = "none";
-        corrSel.innerHTML = `
-          <option value="0">Correct: True</option>
-          <option value="1">Correct: False</option>
-        `;
-      } else {
-        optsBox.style.display = "grid";
-        corrSel.innerHTML = `
-          <option value="0">Correct: A</option>
-          <option value="1">Correct: B</option>
-          <option value="2">Correct: C</option>
-          <option value="3">Correct: D</option>
-        `;
-      }
-    }
-
-    function addTextQuestionCard() {
-      textQIndex++;
-      const idx = textQIndex;
-      const div = document.createElement("div");
-      div.className = "text-q-card";
-      div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong style="color:var(--accent); font-size:0.85rem;">Question #${idx}</strong>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <select class="tq-type" style="background:#0b0f19; color:var(--accent); border:1px solid rgba(0,242,254,0.45); border-radius:6px; padding:3px 8px; font-size:0.78rem;">
-              <option value="mcq">Multiple Choice (A-D)</option>
-              <option value="tf">True / False</option>
+          <div>
+            <label for="streamSelect">Stream</label>
+            <select id="streamSelect">
+              <option selected>Natural Science</option>
+              <option>Social Science</option>
             </select>
-            <select class="tq-correct" style="background:#0b0f19; color:#00e676; border:1px solid #00e676; border-radius:6px; padding:3px 8px; font-size:0.78rem;">
-              <option value="0">Correct: A</option>
-              <option value="1">Correct: B</option>
-              <option value="2">Correct: C</option>
-              <option value="3">Correct: D</option>
+          </div>
+          <div>
+            <label for="sectionSelect">Section</label>
+            <select id="sectionSelect">
+              <option selected>Section A</option>
+              <option>Section B</option>
+              <option>Section C</option>
             </select>
           </div>
         </div>
-        <textarea class="textarea-field tq-prompt" rows="2" placeholder="Paste or type question or True/False statement here..."></textarea>
-        <div class="tq-options-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <input type="text" class="input-field tq-opt-0" placeholder="Option A">
-          <input type="text" class="input-field tq-opt-1" placeholder="Option B">
-          <input type="text" class="input-field tq-opt-2" placeholder="Option C">
-          <input type="text" class="input-field tq-opt-3" placeholder="Option D">
+
+        <div class="field">
+          <label for="inviteCode">Instructor Invite Code</label>
+          <input id="inviteCode" type="text" placeholder="Enter school invite code" autocomplete="off" data-lpignore="true" data-1p-ignore="true" />
         </div>
-      `;
-      div.querySelector(".tq-type").addEventListener("change", () => toggleTextCardType(div));
-      textQuestionsContainer.appendChild(div);
-    }
-    addTextQuestionCard();
-    addTextQuestionCard();
-    document.getElementById("addTextQuestionBtn").addEventListener("click", addTextQuestionCard);
 
-    publishExamBtn.addEventListener("click", async () => {
-      if (!activeTenant) return;
-      const title = document.getElementById("examTitleInput").value.trim() || `${activeTenant.school_name} Official Exam`;
-      const duration = Math.max(1, parseInt(document.getElementById("examDurationInput").value, 10) || 10);
+        <button class="submit-btn" type="submit">Create account</button>
+        <div id="signupMsg" class="msg"></div>
+      </form>
 
-      let payload = {
-        school_id: activeTenant.school_id,
-        exam_title: title,
-        exam_type: builderMode,
-        duration_minutes: duration,
-        is_active: true
-      };
+      <p class="switch-text">Already registered? <a id="toSigninLink">Sign in</a></p>
+    </section>
 
-      if (builderMode === "pdf") {
-        if (!uploadedPdfBase64) {
-          alert("Please select a PDF file first!");
-          return;
-        }
-        const count = Math.max(1, Math.min(100, parseInt(pdfQuestionCount.value, 10) || 10));
-        const answerKey = [];
-        const pdfItems = [];
-        for (let i = 1; i <= count; i++) {
-          const qType = document.getElementById(`pdf_qtype_${i}`)?.value || "mcq";
-          const ansIdx = parseInt(document.getElementById(`pdf_ans_${i}`).value, 10);
-          answerKey.push(ansIdx);
-          pdfItems.push({ index: i - 1, type: qType });
-        }
-        payload.pdf_data_url = uploadedPdfBase64;
-        payload.questions_json = { totalQuestions: count, items: pdfItems };
-        payload.answer_key = answerKey;
-      } else {
-        const cards = document.querySelectorAll(".text-q-card");
-        const questions = [];
-        const answerKey = [];
-        cards.forEach((card) => {
-          const prompt = card.querySelector(".tq-prompt").value.trim();
-          const qType = card.querySelector(".tq-type")?.value || "mcq";
-          const correct = parseInt(card.querySelector(".tq-correct").value, 10);
-          if (prompt) {
-            if (qType === "tf") {
-              questions.push({
-                q: `${questions.length + 1}. ${prompt}`,
-                type: "tf",
-                options: ["True", "False"]
-              });
-            } else {
-              const opts = [
-                card.querySelector(".tq-opt-0").value.trim() || "Option A",
-                card.querySelector(".tq-opt-1").value.trim() || "Option B",
-                card.querySelector(".tq-opt-2").value.trim() || "Option C",
-                card.querySelector(".tq-opt-3").value.trim() || "Option D"
-              ];
-              questions.push({
-                q: `${questions.length + 1}. ${prompt}`,
-                type: "mcq",
-                options: opts
-              });
-            }
-            answerKey.push(correct);
-          }
-        });
+    <!-- SIGN IN VIEW -->
+    <section id="signinView" class="hidden">
+      <h1>Welcome back</h1>
+      <p class="subtitle">Sign in to your account to continue.</p>
+      <a class="back-link" href="index.html">&larr; Back to Home</a>
 
-        if (questions.length === 0) {
-          alert("Please enter at least one question!");
-          return;
-        }
-        payload.questions_json = questions;
-        payload.answer_key = answerKey;
-      }
-
-      publishExamBtn.disabled = true;
-      publishExamBtn.textContent = "Publishing Exam to Student Portal...";
-
-      // Deactivate previous active exams for this school so the newest exam becomes active
-      await supabase
-        .from("school_exams")
-        .update({ is_active: false })
-        .eq("school_id", activeTenant.school_id);
-
-      const { error } = await supabase.from("school_exams").insert([payload]);
-
-      publishExamBtn.disabled = false;
-      publishExamBtn.textContent = "🚀 Publish Exam Live to Students Now";
-
-      if (error) {
-        alert("Failed to publish exam (Make sure you ran supabase_schema_v3.sql): " + error.message);
-      } else {
-        alert(`✅ "${title}" is now LIVE on ${activeTenant.school_name}'s Student Exam Portal!`);
-        loadPublishedExams();
-      }
-    });
-
-    async function loadPublishedExams() {
-      if (!activeTenant) return;
-      const listEl = document.getElementById("publishedExamsList");
-      const { data, error } = await supabase
-        .from("school_exams")
-        .select("id, exam_title, exam_type, duration_minutes, answer_key, is_active, created_at")
-        .eq("school_id", activeTenant.school_id)
-        .order("created_at", { ascending: false })
-        .limit(15);
-
-      if (error) {
-        listEl.innerHTML = `<div style="color:var(--warning); font-size:0.8rem;">Run <code>supabase_schema_v3.sql</code> to enable cloud exam publishing.</div>`;
-        return;
-      }
-
-      if (!data || data.length === 0) {
-        listEl.innerHTML = `<div style="color:#94a3b8; font-size:0.82rem;">No exams published yet. Use the form on the left to upload a PDF or write questions.</div>`;
-        return;
-      }
-
-      listEl.innerHTML = data.map(ex => `
-        <div class="published-exam-item" style="border-color: ${ex.is_active ? "var(--safe)" : "rgba(255,255,255,0.12)"};">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="color:#fff; font-size:0.9rem;">${ex.exam_title}</strong>
-            <span class="risk-tag ${ex.is_active ? "done" : "safe"}">${ex.is_active ? "ACTIVE LIVE" : "ARCHIVED"}</span>
-          </div>
-          <div style="font-size:0.76rem; color:#cbd5e1;">
-            Mode: <strong>${ex.exam_type === "pdf" ? "📄 Locked PDF + A/B/C/D" : "✍️ Text MCQs"}</strong> •
-            Questions: <strong>${Array.isArray(ex.answer_key) ? ex.answer_key.length : 0}</strong> •
-            Time: <strong>${ex.duration_minutes} mins</strong>
-          </div>
-          <div style="font-size:0.7rem; color:#94a3b8;">
-            Published: ${new Date(ex.created_at).toLocaleString()}
-          </div>
+      <form id="signinForm" autocomplete="off" data-form-type="other">
+        <div class="field">
+          <label for="signinEmail">Email</label>
+          <input id="signinEmail" type="email" required placeholder="instructor@school.edu.et" autocomplete="off" />
         </div>
-      `).join("");
-    }
-    document.getElementById("refreshExamsBtn").addEventListener("click", loadPublishedExams);
 
-    // ==========================================
-    // 4. LIVE CCTV & COMPLETION NOTIFICATIONS
-    // ==========================================
-    const cctvGrid = document.getElementById("cctvGrid");
-    const completedList = document.getElementById("completedList");
-    const toastStack = document.getElementById("toastStack");
-    const searchInput = document.getElementById("searchInput");
-    const filterModeSelect = document.getElementById("filterModeSelect");
-
-    function playNotificationChime() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.18, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.45);
-      } catch (e) {}
-    }
-
-    function showCompletionToast(record) {
-      playNotificationChime();
-      const toast = document.createElement("div");
-      toast.className = "toast-card";
-      toast.innerHTML = `
-        <div style="font-weight:bold; color:#00e676; font-size:0.9rem;">
-          ✅ ${record.student_name} ፈተናውን ጨርሷል!
+        <div class="field">
+          <label for="signinPassword">Password</label>
+          <input id="signinPassword" type="password" required autocomplete="current-password" data-lpignore="true" data-1p-ignore="true" />
         </div>
-        <div style="font-size:0.78rem; color:#e2e8f0; margin-top:4px;">
-          ${record.reason}
-        </div>
-      `;
-      toastStack.prepend(toast);
-      setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transition = "opacity 0.4s";
-        setTimeout(() => toast.remove(), 400);
-      }, 9000);
-    }
 
-    async function loadSchoolFeeds() {
-      if (!activeTenant) return;
-      const { data, error } = await supabase
-        .from("exam_violations")
-        .select("*")
-        .eq("school_id", activeTenant.school_id)
-        .order("created_at", { ascending: false })
-        .limit(90);
+        <button class="submit-btn" type="submit">&rarr; Sign in</button>
+        <div id="signinMsg" class="msg"></div>
+      </form>
 
-      if (error) {
-        cctvGrid.innerHTML = `<div style="color: var(--danger);">Database error: ${error.message}</div>`;
-        return;
-      }
+      <p class="switch-text">New here? <a id="toSignupLink">Create an account</a></p>
+    </section>
+  </main>
 
-      schoolRecords = data || [];
-      renderCCTVGrid();
-    }
+  <script>
+    const SUPABASE_URL = "https://lsrggezqkhlthvflfdd.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxzcmdnZXpxa2hsdGh2ZmxkZCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzY1ODAyMzg0LCJleHAiOjIwODEzNzgzODR9.s3c_g1_3l2u9p4h7x0y5z8a6b4c2d1e0f9g7h5j3k1l";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    function isCompletionRecord(row) {
-      return (row.violation_code && row.violation_code.startsWith("DONE-")) ||
-             (row.reason && row.reason.startsWith("EXAM COMPLETED"));
-    }
+    let selectedRole = "instructor";
+    const signupView = document.getElementById("signupView");
+    const signinView = document.getElementById("signinView");
+    const instructorFields = document.getElementById("instructorFields");
+    const pwInput = document.getElementById("signupPassword");
 
-    function renderCCTVGrid() {
-      const q = searchInput.value.trim().toLowerCase();
-      const mode = filterModeSelect.value;
-
-      const completedRows = schoolRecords.filter(isCompletionRecord);
-
-      if (completedRows.length === 0) {
-        completedList.innerHTML = `<div style="font-size: 0.8rem; color: #94a3b8;">No student has submitted their exam yet...</div>`;
-      } else {
-        completedList.innerHTML = completedRows.map(row => `
-          <div class="completed-chip">
-            <div style="font-weight:bold; color:#00e676;">✅ ${row.student_name}</div>
-            <div style="color:#e2e8f0; margin-top:3px;">${row.reason.replace("EXAM COMPLETED ", "")}</div>
-            <div style="color:#94a3b8; font-size:0.72rem; margin-top:3px;">
-              Submitted at ${new Date(row.created_at).toLocaleTimeString()}
-            </div>
-          </div>
-        `).join("");
-      }
-
-      const filtered = schoolRecords.filter(row => {
-        const done = isCompletionRecord(row);
-        if (mode === "completed" && !done) return false;
-        if (mode === "violations" && (done || row.risk_score < 70)) return false;
-        if (mode === "critical" && (done || row.risk_score < 85)) return false;
-        if (q) {
-          const matchName = row.student_name && row.student_name.toLowerCase().includes(q);
-          const matchReason = row.reason && row.reason.toLowerCase().includes(q);
-          return matchName || matchReason;
-        }
-        return true;
-      });
-
-      document.getElementById("statCompleted").textContent = completedRows.length;
-      document.getElementById("statTotal").textContent = schoolRecords.length;
-      document.getElementById("statViolations").textContent = schoolRecords.filter(r => !isCompletionRecord(r) && r.risk_score >= 70).length;
-      document.getElementById("statStudents").textContent = new Set(schoolRecords.map(r => r.student_name)).size;
-
-      if (filtered.length === 0) {
-        cctvGrid.innerHTML = `<div style="color: #94a3b8;">No matching feeds found for ${activeTenant.school_name}.</div>`;
-        return;
-      }
-
-      cctvGrid.innerHTML = filtered.map(row => {
-        const done = isCompletionRecord(row);
-        const isViolation = !done && row.risk_score >= 70;
-        const cardClass = done ? "completed-feed" : (isViolation ? "" : "normal-feed");
-        const tagClass = done ? "done" : (isViolation ? "" : "safe");
-        const tagLabel = done ? "COMPLETED ✓" : (isViolation ? `${row.risk_score}% RISK` : "LIVE CCTV");
-
-        return `
-          <div class="cctv-card ${cardClass}">
-            <img src="${row.image_base64}" alt="Student Feed">
-            <div class="cctv-body">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong style="color:#00f2fe;">${row.student_name}</strong>
-                <span class="risk-tag ${tagClass}">${tagLabel}</span>
-              </div>
-              <div style="color:${done ? "#6ee7b7" : (isViolation ? "#ffb4ab" : "#a7f3d0")}; font-weight:600;">
-                ${row.reason}
-              </div>
-              <div style="color:#94a3b8; font-size:0.72rem;">
-                ${new Date(row.created_at).toLocaleTimeString()} • ${row.violation_code}
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    searchInput.addEventListener("input", renderCCTVGrid);
-    filterModeSelect.addEventListener("change", renderCCTVGrid);
-    document.getElementById("refreshBtn").addEventListener("click", loadSchoolFeeds);
-
-    function subscribeToSchoolRealtime() {
-      supabase
-        .channel("school_cctv_stream_v3")
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "exam_violations" },
-          (payload) => {
-            if (activeTenant && payload.new.school_id === activeTenant.school_id) {
-              schoolRecords.unshift(payload.new);
-              if (isCompletionRecord(payload.new)) {
-                showCompletionToast(payload.new);
-              }
-              renderCCTVGrid();
-            }
-          }
-        )
-        .subscribe();
-    }
-  </script>
-<footer id="eg-dev-footer" style="margin-top:32px;padding:18px 20px;border-top:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.82);color:#cbd5e1;font-size:13px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-  <div><strong style="color:#f8fafc;">ExamGuard Pro</strong> — <span data-eg-i18n="devTeam">Dev Team</span></div>
-  <div style="display:flex;flex-wrap:wrap;gap:14px;">
-    <a href="https://instagram.com/Leoroyal_27" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Instagram (@Leoroyal_27)</a>
-    <a href="https://t.me/boyof19" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">Telegram (@boyof19)</a>
-    <a href="https://tiktok.com/@stylesphere.et" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:none;">TikTok (@stylesphere.et)</a>
-    <a href="tel:+251712241203" style="color:#86efac;text-decoration:none;">+251 712 241 203</a>
-  </div>
-</footer>
-<script id="eg-footer-i18n">
-(function(){
-  const am={devTeam:"የልማት ቡድን",stTitle:"ለተማሪዎች",stBody:"የተቆለፈ የPDF/MCQ ፈተና፣ የአንድ-መንገድ ካሜራ እና ማይክ ክትትል (መምህራን በስክሪንዎ ላይ አይታዩም)፣ ካሜራ ከሌለ አውቶማቲክ የስክሪን ጥበቃ።",tcTitle:"ለመምህራን",tcBody:"ቀጥታ የተማሪ AV/ስክሪን ግድግዳ፣ ፈጣን የማስረከቢያ ማሳወቂያ፣ የPDF መልስ ቁልፍ እና ለእያንዳንዱ ትምህርት ቤት የተለየ ክፍል።",sysTitle:"ለአጠቃላይ የፈተና ስርዓት",sysBody:"የትምህርት ቤቶች መረጃ መለያየት፣ ከባድ ሶፍትዌር የማይጠይቅ ቀላል ክትትል፣ ሊመረመር የሚችል ሎግ እና የEN/AM ድጋፍ።"};
-  const run=()=>{const lang=document.documentElement.dataset.egLang||(document.body.textContent.includes("የፈተና")?"am":"en");if(lang!=="am")return;document.querySelectorAll("[data-eg-i18n]").forEach(e=>{const k=e.dataset.egI18n;if(am[k])e.textContent=am[k];});};
-  window.addEventListener("DOMContentLoaded",()=>setTimeout(run,250));
-  document.addEventListener("click",()=>setTimeout(run,120));
-})();
-</script>
-<script id="eg-oneway-stream">
-(function () {
-  if (window.__egOneWayStreamLoaded) return;
-  window.__egOneWayStreamLoaded = true;
-
-  const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
-  const SNAPSHOT_MS = 8000;
-  const peers = new Map();
-  let localStream = null;
-  let streamMode = "none";
-  let activeChannel = null;
-  let snapshotTimer = null;
-
-  function getClient() {
-    return window.egSupabase || window.supabaseClient || null;
-  }
-
-  function getSchoolCode() {
-    const sel = document.querySelector("select");
-    const badge = document.querySelector("[data-school-code], #schoolCode, #schoolBadge");
-    const raw = (sel && sel.value) || (badge && badge.textContent) || "default-school";
-    return String(raw).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_") || "default-school";
-  }
-
-  function getStudentId() {
-    const inp = document.querySelector('input[name*="student" i], input[id*="student" i], #studentId, #studentName');
-    const val = (inp && inp.value && inp.value.trim()) || safeStorage.get("eg_student_id") || ("stu_" + Math.random().toString(36).slice(2, 8));
-    safeStorage.set("eg_student_id", val);
-    return val;
-  }
-
-  async function captureOneWayMedia() {
-    try {
-      const cam = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 15 } },
-        audio: true
-      });
-      streamMode = "camera-audio";
-      return cam;
-    } catch (err) {
-      if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-        const screen = await navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: { ideal: 10, max: 10 } },
-          audio: false
-        });
-        streamMode = "screen-fallback";
-        return screen;
-      }
-      throw err;
-    }
-  }
-
-  async function uploadSnapshot(studentId, schoolCode) {
-    const client = getClient();
-    if (!client || !client.storage || !localStream) return;
-    const track = localStream.getVideoTracks()[0];
-    if (!track || track.readyState !== "live") return;
-
-    const vid = document.createElement("video");
-    vid.muted = true;
-    vid.playsInline = true;
-    vid.srcObject = new MediaStream([track]);
-    await vid.play().catch(() => {});
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 480;
-    canvas.height = 270;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-
-    canvas.toBlob(async (blob) => {
-      if (!blob) return;
-      const path = `${schoolCode}/${studentId}/${Date.now()}_${streamMode}.jpg`;
-      await client.storage.from("exam-evidence").upload(path, blob, {
-        contentType: "image/jpeg",
-        upsert: false
-      }).catch(() => {});
-    }, "image/jpeg", 0.55);
-  }
-
-  async function createStudentOffer(teacherId, studentId) {
-    if (!activeChannel || !localStream) return;
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    peers.set(teacherId, pc);
-
-    localStream.getTracks().forEach((track) => pc.addTrack(track, localStream));
-
-    pc.onicecandidate = (e) => {
-      if (e.candidate && activeChannel) {
-        activeChannel.send({
-          type: "broadcast",
-          event: "ice",
-          payload: { fromRole: "student", studentId, targetTeacherId: teacherId, candidate: e.candidate }
-        });
-      }
-    };
-
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    activeChannel.send({
-      type: "broadcast",
-      event: "offer",
-      payload: { studentId, targetTeacherId: teacherId, mode: streamMode, sdp: offer }
-    });
-  }
-
-  async function startStudentOneWayStream() {
-    const client = getClient();
-    const schoolCode = getSchoolCode();
-    const studentId = getStudentId();
-
-    localStream = await captureOneWayMedia();
-
-    // Strict privacy rule: never render remote/teacher media on the student page
-    document.querySelectorAll("audio[data-eg-teacher], video[data-eg-teacher]").forEach((el) => el.remove());
-
-    if (client && typeof client.channel === "function") {
-      activeChannel = client.channel(`exam-stream:${schoolCode}`, {
-        config: { broadcast: { self: false } }
-      });
-
-      activeChannel
-        .on("broadcast", { event: "teacher-ready" }, ({ payload }) => {
-          if (payload && payload.teacherId) createStudentOffer(payload.teacherId, studentId);
-        })
-        .on("broadcast", { event: "answer" }, async ({ payload }) => {
-          if (!payload || payload.targetStudentId !== studentId) return;
-          const pc = peers.get(payload.teacherId);
-          if (pc && payload.sdp) await pc.setRemoteDescription(payload.sdp).catch(() => {});
-        })
-        .on("broadcast", { event: "ice" }, async ({ payload }) => {
-          if (!payload || payload.fromRole !== "teacher" || payload.targetStudentId !== studentId) return;
-          const pc = peers.get(payload.teacherId);
-          if (pc && payload.candidate) await pc.addIceCandidate(payload.candidate).catch(() => {});
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            activeChannel.send({
-              type: "broadcast",
-              event: "student-ready",
-              payload: { studentId, schoolCode, mode: streamMode, ts: Date.now() }
-            });
-          }
-        });
-    }
-
-    clearInterval(snapshotTimer);
-    snapshotTimer = setInterval(() => uploadSnapshot(studentId, schoolCode), SNAPSHOT_MS);
-    window.dispatchEvent(new CustomEvent("eg:stream-started", { detail: { studentId, schoolCode, mode: streamMode } }));
-  }
-
-  function ensureTeacherWall() {
-    let wall = document.getElementById("eg-teacher-live-wall");
-    if (!wall) {
-      wall = document.createElement("section");
-      wall.id = "eg-teacher-live-wall";
-      wall.style.cssText = "margin:24px 0;padding:16px;border-radius:14px;background:rgba(15,23,42,0.82);border:1px solid rgba(148,163,184,0.22);";
-      wall.innerHTML = '<h3 style="margin:0 0 12px;color:#f8fafc;font-size:16px;">Live Student Streams (One-Way)</h3><div id="eg-stream-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;"></div>';
-      const footer = document.getElementById("eg-dev-footer");
-      (footer ? footer.parentNode : document.body).insertBefore(wall, footer || null);
-    }
-    return document.getElementById("eg-stream-grid");
-  }
-
-  function upsertTeacherTile(studentId, mode) {
-    const grid = ensureTeacherWall();
-    let card = document.getElementById("eg-tile-" + studentId);
-    if (!card) {
-      card = document.createElement("div");
-      card.id = "eg-tile-" + studentId;
-      card.style.cssText = "padding:10px;border-radius:10px;background:#020617;border:1px solid rgba(148,163,184,0.2);";
-      card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:#e2e8f0;">
-          <strong>${studentId}</strong>
-          <span data-role="badge" style="padding:2px 6px;border-radius:6px;background:#1e293b;color:#7dd3fc;">${mode || "LIVE"}</span>
-        </div>
-        <video autoplay playsinline muted style="width:100%;border-radius:8px;background:#000;"></video>
-        <button type="button" data-role="unmute" style="margin-top:6px;padding:4px 8px;font-size:11px;cursor:pointer;">Unmute Audio</button>
-      `;
-      const btn = card.querySelector('[data-role="unmute"]');
-      const vid = card.querySelector("video");
+    document.querySelectorAll(".role-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        vid.muted = !vid.muted;
-        btn.textContent = vid.muted ? "Unmute Audio" : "Mute Audio";
+        document.querySelectorAll(".role-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedRole = btn.dataset.role;
+        instructorFields.classList.toggle("hidden", selectedRole !== "instructor");
       });
-      grid.appendChild(card);
-    }
-    const badge = card.querySelector('[data-role="badge"]');
-    if (badge && mode) badge.textContent = mode.toUpperCase();
-    return card.querySelector("video");
-  }
-
-  function startTeacherReceiver() {
-    const client = getClient();
-    if (!client || typeof client.channel !== "function") return;
-    const schoolCode = getSchoolCode();
-    const teacherId = "tch_" + (safeStorage.get("eg_teacher_id") || (safeStorage.set("eg_teacher_id", Math.random().toString(36).slice(2, 8)), safeStorage.get("eg_teacher_id")));
-    const teacherPeers = new Map();
-    ensureTeacherWall();
-
-    const ch = client.channel(`exam-stream:${schoolCode}`, { config: { broadcast: { self: false } } });
-    ch.on("broadcast", { event: "student-ready" }, ({ payload }) => {
-      if (payload && payload.studentId) upsertTeacherTile(payload.studentId, payload.mode);
-    })
-      .on("broadcast", { event: "offer" }, async ({ payload }) => {
-        if (!payload || (payload.targetTeacherId && payload.targetTeacherId !== teacherId)) return;
-        const { studentId, mode, sdp } = payload;
-        const videoEl = upsertTeacherTile(studentId, mode);
-        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        teacherPeers.set(studentId, pc);
-
-        pc.ontrack = (event) => {
-          if (event.streams && event.streams[0]) videoEl.srcObject = event.streams[0];
-        };
-        pc.onicecandidate = (e) => {
-          if (e.candidate) {
-            ch.send({
-              type: "broadcast",
-              event: "ice",
-              payload: { fromRole: "teacher", teacherId, targetStudentId: studentId, candidate: e.candidate }
-            });
-          }
-        };
-
-        await pc.setRemoteDescription(sdp);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        ch.send({
-          type: "broadcast",
-          event: "answer",
-          payload: { teacherId, targetStudentId: studentId, sdp: answer }
-        });
-      })
-      .on("broadcast", { event: "ice" }, async ({ payload }) => {
-        if (!payload || payload.fromRole !== "student") return;
-        const pc = teacherPeers.get(payload.studentId);
-        if (pc && payload.candidate) await pc.addIceCandidate(payload.candidate).catch(() => {});
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          ch.send({ type: "broadcast", event: "teacher-ready", payload: { teacherId, schoolCode } });
-        }
-      });
-  }
-
-  window.EGStream = { startStudentOneWayStream, startTeacherReceiver };
-
-  const path = location.pathname.toLowerCase();
-  if (path.includes("teacher") || document.getElementById("teacherPortal") || /teacher/i.test(document.title)) {
-    window.addEventListener("DOMContentLoaded", () => setTimeout(startTeacherReceiver, 600));
-  } else if (path.includes("student") || /student/i.test(document.title)) {
-    document.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (btn && /start exam|monitor/i.test(btn.textContent || "")) {
-        startStudentOneWayStream().catch((err) => console.warn("Stream init:", err));
-      }
     });
-  }
-})();
-</script>
 
-<!-- Multi-Exam Slot Controls -->
-<div id="examSlotBar" style="max-width:520px;margin:20px auto 8px;padding:12px;border-radius:12px;background:rgba(15,23,42,.9);border:1px solid rgba(148,163,184,.25);display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
-  <select id="slotStream" aria-label="Stream">
-    <option value="natural">Natural Science</option>
-    <option value="social">Social Science</option>
-    <option value="general">General (Grade 9-10)</option>
-  </select>
-  <select id="slotSubject" aria-label="Subject">
-    <option value="physics">Physics</option>
-    <option value="chemistry">Chemistry</option>
-    <option value="biology">Biology</option>
-    <option value="mathematics">Mathematics</option>
-    <option value="english">English</option>
-    <option value="history">History</option>
-    <option value="geography">Geography</option>
-    <option value="economics">Economics</option>
-  </select>
-  <input id="slotExamCode" type="text" placeholder="Exam Code (e.g. PHY-12-MID)" />
-  <button type="button" id="saveSlotBtn">Save / Publish Slot</button>
-</div>
-<div id="activeSlotsList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;"></div>
+    document.getElementById("toSigninLink").addEventListener("click", () => {
+      signupView.classList.add("hidden");
+      signinView.classList.remove("hidden");
+    });
 
+    document.getElementById("toSignupLink").addEventListener("click", () => {
+      signinView.classList.add("hidden");
+      signupView.classList.remove("hidden");
+    });
 
-<script id="examSlotLogic">
-(function () {
-  const mem = new Map();
-  const safeStore = {
-    get(k) {
-      try { return sessionStorage.getItem(k); } catch (_) {}
-      try { return localStorage.getItem(k); } catch (_) {}
-      return mem.has(k) ? mem.get(k) : null;
-    },
-    set(k, v) {
-      try { sessionStorage.setItem(k, v); return; } catch (_) {}
-      try { localStorage.setItem(k, v); return; } catch (_) {}
-      mem.set(k, String(v));
-    }
-  };
-
-  function schoolKey() {
-    const id = window.CURRENT_SCHOOL_ID || 'default_school';
-    return 'egp_slots_' + id;
-  }
-
-  function loadMap() {
-    try { return JSON.parse(safeStore.get(schoolKey()) || '{}'); } catch (_) { return {}; }
-  }
-
-  function saveMap(m) {
-    safeStore.set(schoolKey(), JSON.stringify(m));
-  }
-
-  function makeSlotKey(grade, section, stream, subject) {
-    const id = window.CURRENT_SCHOOL_ID || 'default_school';
-    return [id, grade, section, stream, subject]
-      .map(v => String(v || 'all').trim().toLowerCase().replace(/\s+/g, '_'))
-      .join(':');
-  }
-
-  function renderSlots() {
-    const list = document.getElementById('activeSlotsList');
-    if (!list) return;
-    const slots = Object.values(loadMap());
-    if (!slots.length) {
-      list.innerHTML = '<div style="opacity:.75;font-size:13px;">No exam slots published yet.</div>';
-      return;
-    }
-    list.innerHTML = slots.map(s => `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border:1px solid rgba(148,163,184,.25);border-radius:10px;">
-        <div>
-          <strong>${s.subject.toUpperCase()}</strong> · <span>${s.stream}</span> · Grade ${s.grade}${s.section && s.section !== 'all' ? '-' + s.section : ''}
-          <code style="margin-left:6px;">${s.exam_code}</code>
-          <span style="margin-left:8px;color:${s.is_active ? '#22c55e' : '#f59e0b'};">${s.is_active ? 'ACTIVE' : 'PAUSED'}</span>
-        </div>
-        <button type="button" data-toggle-slot="${s.slot_key}">${s.is_active ? 'Pause Slot' : 'Activate Slot'}</button>
-      </div>
-    `).join('');
-  }
-
-  document.getElementById('saveSlotBtn')?.addEventListener('click', () => {
-    const grade = document.getElementById('grade')?.value || '12';
-    const section = document.getElementById('section')?.value || 'all';
-    const stream = document.getElementById('slotStream')?.value || 'natural';
-    const subject = document.getElementById('slotSubject')?.value || 'physics';
-    const codeInput = (document.getElementById('slotExamCode')?.value || '').trim();
-    const slotKey = makeSlotKey(grade, section, stream, subject);
-
-    const map = loadMap();
-    map[slotKey] = {
-      slot_key: slotKey,
-      grade,
-      section,
-      stream,
-      subject,
-      exam_code: codeInput || (subject.slice(0, 3).toUpperCase() + '-' + grade),
-      is_active: true,
-      updated_at: new Date().toISOString()
-    };
-    saveMap(map);
-    renderSlots();
-  });
-
-  document.getElementById('activeSlotsList')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-toggle-slot]');
-    if (!btn) return;
-    const key = btn.getAttribute('data-toggle-slot');
-    const map = loadMap();
-    if (!map[key]) return;
-    map[key].is_active = !map[key].is_active;
-    saveMap(map);
-    renderSlots();
-  });
-
-  renderSlots();
-})();
-</script>
-
-
-<script id="examLinkHelper">
-(function () {
-  const baseUrl = location.origin + location.pathname.replace(/teacher-admin-v5\.html.*$/i, 'student-exam-v5.html');
-
-  function buildStudentLink(slot) {
-    const school = encodeURIComponent(window.CURRENT_SCHOOL_ID || 'default_school');
-    const stream = encodeURIComponent(slot.stream || 'natural');
-    const subject = encodeURIComponent(slot.subject || 'physics');
-    const code = encodeURIComponent(slot.exam_code || '');
-    return `${baseUrl}?school=${school}&stream=${stream}&subject=${subject}&code=${code}`;
-  }
-
-  function enhanceSlotCards() {
-    const list = document.getElementById('activeSlotsList');
-    if (!list) return;
-    list.querySelectorAll('[data-toggle-slot]').forEach(btn => {
-      const parent = btn.parentElement;
-      if (!parent || parent.querySelector('[data-copy-link]')) return;
-      const slotKey = btn.getAttribute('data-toggle-slot') || '';
-      const parts = slotKey.split(':');
-      const slot = {
-        stream: parts[3] || 'natural',
-        subject: parts[4] || 'physics',
-        exam_code: ''
+    function checkPwRules(val) {
+      const checks = {
+        len: val.length >= 8,
+        low: /[a-z]/.test(val),
+        up: /[A-Z]/.test(val),
+        num: /[0-9]/.test(val)
       };
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.textContent = 'Copy Exam Link';
-      copyBtn.setAttribute('data-copy-link', buildStudentLink(slot));
-      copyBtn.style.marginRight = '6px';
-      btn.before(copyBtn);
-    });
-  }
-
-  document.addEventListener('click', async (e) => {
-    const copyBtn = e.target.closest('[data-copy-link]');
-    if (!copyBtn) return;
-    const url = copyBtn.getAttribute('data-copy-link');
-    try {
-      await navigator.clipboard.writeText(url);
-      const old = copyBtn.textContent;
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => { copyBtn.textContent = old; }, 1500);
-    } catch (_) {
-      prompt('Copy student exam link:', url);
+      const labels = {
+        len: "At least 8 characters",
+        low: "A lowercase letter",
+        up: "An uppercase letter",
+        num: "A number"
+      };
+      document.querySelectorAll("#pwRules span").forEach((el) => {
+        const key = el.dataset.rule;
+        const ok = checks[key];
+        el.classList.toggle("ok", ok);
+        el.textContent = `${ok ? "✓" : "×"} ${labels[key]}`;
+      });
+      return Object.values(checks).every(Boolean);
     }
-  });
+    pwInput.addEventListener("input", () => checkPwRules(pwInput.value));
 
-  const list = document.getElementById('activeSlotsList');
-  if (list) {
-    new MutationObserver(enhanceSlotCards).observe(list, { childList: true, subtree: true });
-    enhanceSlotCards();
-  }
-})();
-</script>
-
-
-<script>
-(function() {
-  function clearPinFields() {
-    ["teacherPinInput", "newSchoolPinInput"].forEach(id => {
+    function setMsg(id, text, isErr) {
       const el = document.getElementById(id);
-      if (el) el.value = "";
+      el.textContent = text;
+      el.className = `msg ${isErr ? "err" : "ok"}`;
+    }
+
+    document.getElementById("signupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById("fullName").value.trim();
+      const email = document.getElementById("signupEmail").value.trim();
+      const password = pwInput.value;
+      const inviteCode = document.getElementById("inviteCode").value.trim();
+
+      if (!checkPwRules(password)) {
+        setMsg("signupMsg", "Password must meet all 4 requirements.", true);
+        return;
+      }
+
+      let schoolId = null;
+      if (inviteCode) {
+        const { data: invite } = await sb
+          .from("school_invites")
+          .select("school_id, is_active")
+          .eq("invite_code", inviteCode)
+          .eq("is_active", true)
+          .maybeSingle();
+        if (!invite) {
+          setMsg("signupMsg", "Invalid or inactive instructor invite code.", true);
+          return;
+        }
+        schoolId = invite.school_id;
+      }
+
+      const metadata = {
+        full_name: fullName,
+        role: selectedRole,
+        school_id: schoolId,
+        teaching_grade: selectedRole === "instructor" ? document.getElementById("teachingGrade").value : null,
+        stream: selectedRole === "instructor" ? document.getElementById("streamSelect").value : null,
+        section: selectedRole === "instructor" ? document.getElementById("sectionSelect").value : null
+      };
+
+      const { error } = await sb.auth.signUp({
+        email,
+        password,
+        options: { data: metadata }
+      });
+
+      if (error) {
+        setMsg("signupMsg", error.message, true);
+        return;
+      }
+      setMsg("signupMsg", "Account created! Check your email to verify, then sign in.", false);
     });
-  }
-  window.addEventListener("pagehide", clearPinFields);
-  window.addEventListener("beforeunload", clearPinFields);
-})();
-</script>
+
+    document.getElementById("signinForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("signinEmail").value.trim();
+      const password = document.getElementById("signinPassword").value;
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        setMsg("signinMsg", error.message, true);
+        return;
+      }
+      const role = data.user?.user_metadata?.role || "instructor";
+      setMsg("signinMsg", `Signed in as ${role}. Redirecting...`, false);
+      window.location.href = role === "student" ? "student-exam-v5.html" : "teacher-admin-v6.html";
+    });
+
+    window.addEventListener("pagehide", () => {
+      ["signupPassword", "signinPassword", "inviteCode"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    });
+  </script>
 </body>
 </html>
