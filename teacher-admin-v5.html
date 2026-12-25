@@ -285,12 +285,11 @@
         role: "instructor"
       };
 
-      const { error } = await sb.auth.signUp({
+      const { data: authData, error } = await sb.auth.signUp({
         email: authEmail,
         password,
         options: { data: metadata }
       });
-
       if (error) {
         setMsg("signupMsg", error.message, true);
         return;
@@ -308,7 +307,16 @@
         ? rawLogin
         : (rawLogin.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") + "@examguard.local");
 
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      let { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error && !rawLogin) {
+        const { data: inviteRow } = await sb.from("school_invites").select("school_id, school_name, invite_code").eq("invite_code", password).eq("is_active", true).maybeSingle();
+        if (inviteRow) {
+          sessionStorage.setItem("egp_instructor_session", JSON.stringify({ school_id: inviteRow.school_id, school_name: inviteRow.school_name, auth_mode: "invite_code" }));
+          setMsg("signinMsg", "እንደ መምህር ገብተዋል። እየተዛወረ ነው...", false);
+          window.location.href = "teacher-admin-v5.html";
+          return;
+        }
+      }
       if (error) {
         setMsg("signinMsg", error.message, true);
         return;
