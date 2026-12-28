@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Control Room — ExamGuard Pro</title>
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/portals.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./index.html" data-i18n="brand">ExamGuard Pro</a>
+      <div class="nav-actions">
+        <button class="btn" type="button" id="langToggleBtn">አማርኛ / EN</button>
+
+cat <<'EOF' > teacher.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Control Room — ExamGuard Pro</title>
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/portals.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./index.html" data-i18n="brand">ExamGuard Pro</a>
+      <div class="nav-actions">
+        <button class="btn" type="button" id="langToggleBtn">አማርኛ / EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container portal-shell">
+    <section class="card">
+      <h1 style="margin-top: 0;">Instructor Controls</h1>
+      <div class="grid-2">
+        <div class="field">
+          <label for="schoolIdInput">School ID</label>
+          <input id="schoolIdInput" type="text" placeholder="keranio_medhanialem" />
+        </div>
+        <div class="field">
+          <label for="examIdInput">Exam ID</label>
+          <input id="examIdInput" type="text" placeholder="exam-uuid" />
+        </div>
+      </div>
+      <div class="nav-actions">
+        <button class="btn btn-primary" type="button" id="connectWallBtn">Connect Live Wall</button>
+        <button class="btn" type="button" id="pauseExamBtn">Pause Exam</button>
+        <button class="btn" type="button" id="resumeExamBtn">Resume Exam</button>
+      </div>
+
+      <h2 style="margin-top: 24px;">Active Students</h2>
+      <div id="presenceList"></div>
+    </section>
+
+    <aside class="card">
+      <h2 style="margin-top: 0;">Violation Alerts</h2>
+      <div id="alertList" class="alert-list"></div>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/teacher-wall.js"></script>
+  <script>
+    (() => {
+      document.getElementById("langToggleBtn")?.addEventListener("click", () => {
+        window.EGP_I18n.setLang(window.EGP_I18n.getLang() === "en" ? "am" : "en");
+      });
+
+      let wall = null;
+      document.getElementById("connectWallBtn")?.addEventListener("click", async () => {
+        const schoolId = document.getElementById("schoolIdInput").value.trim();
+        const examId = document.getElementById("examIdInput").value.trim();
+        if (!schoolId) return;
+        wall?.disconnect();
+        wall = new window.EGP_TeacherWall({
+          schoolId,
+          examId,
+          alertContainer: document.getElementById("alertList"),
+          presenceContainer: document.getElementById("presenceList")
+        });
+        await wall.connect();
+      });
+
+      document.getElementById("pauseExamBtn")?.addEventListener("click", async () => {
+        const examId = document.getElementById("examIdInput").value.trim();
+        await wall?.setExamStatus(examId, "PAUSED");
+      });
+
+      document.getElementById("resumeExamBtn")?.addEventListener("click", async () => {
+        const examId = document.getElementById("examIdInput").value.trim();
+        await wall?.setExamStatus(examId, "ACTIVE");
+      });
+    })();
+  </script>
+</body>
+</html>

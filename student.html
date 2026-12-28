@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Exam Portal — ExamGuard Pro</title>
+  <link rel="stylesheet" href="./css/main.css" />
+  <link rel="stylesheet" href="./css/portals.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="./index.html" data-i18n="brand">ExamGuard Pro</a>
+      <div class="nav-actions">
+        <span id="examTimer" class="status-pill status-active">60:00</span>
+        <button class="btn" type="button" id="langToggleBtn">አማርኛ / EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container portal-shell">
+    <section class="card">
+      <div class="topbar-inner" style="padding-top: 0;">
+        <div>
+          <h1 id="examTitle" style="margin: 0;">Exam Room</h1>
+          <p id="guardStatus" class="muted" style="margin: 4px 0 0;">Waiting for session...</p>
+        </div>
+        <button class="btn btn-primary" type="button" id="startExamBtn">Start Exam</button>
+      </div>
+      <canvas id="pdfSheetCanvas" class="canvas-frame" width="820" height="320" style="margin: 14px 0;"></canvas>
+      <div id="questionsContainer"></div>
+      <div class="nav-actions" style="margin-top: 16px;">
+        <button class="btn btn-primary" type="button" id="submitExamBtn">Submit Exam</button>
+        <span id="saveIndicator" class="muted"></span>
+      </div>
+    </section>
+
+    <aside class="card">
+      <h2 style="margin-top: 0;">Proctor Monitor</h2>
+      <video id="proctorVideo" autoplay playsinline muted class="canvas-frame" style="aspect-ratio: 4/3;"></video>
+      <p id="proctorState" class="muted" style="margin-top: 10px;">Idle</p>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/proctor-ai.js"></script>
+  <script src="./js/exam-engine.js"></script>
+  <script>
+    (() => {
+      document.getElementById("langToggleBtn")?.addEventListener("click", () => {
+        window.EGP_I18n.setLang(window.EGP_I18n.getLang() === "en" ? "am" : "en");
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const schoolId = params.get("school_id") || "";
+      const slotId = params.get("slot") || params.get("slot_id") || "";
+      const studentName = params.get("student") || "Student";
+      const examId = params.get("exam_id") || "demo-exam";
+
+      const engine = new window.EGP_ExamEngine({
+        examId,
+        studentKey: `${schoolId}:${studentName}`,
+        durationMinutes: 60,
+        onTick: (sec) => {
+          const m = String(Math.floor(sec / 60)).padStart(2, "0");
+          const s = String(sec % 60).padStart(2, "0");
+          document.getElementById("examTimer").textContent = `${m}:${s}`;
+        },
+        onSave: () => {
+          document.getElementById("saveIndicator").textContent = "Auto-saved locally";
+        }
+      });
+
+      engine.renderWatermarkCanvas(
+        document.getElementById("pdfSheetCanvas"),
+        `${studentName} · ${schoolId || "SCHOOL"} · ${slotId || "SLOT"}`
+      );
+
+      const proctor = new window.EGP_ProctorAI({
+        videoEl: document.getElementById("proctorVideo"),
+        examId,
+        schoolId,
+        studentName,
+        onStatus: (st) => {
+          document.getElementById("proctorState").textContent = st;
+        },
+        onViolation: (v) => {
+          document.getElementById("guardStatus").textContent = `Alert: ${v.reason}`;
+        }
+      });
+
+      document.getElementById("startExamBtn")?.addEventListener("click", async () => {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        engine.start();
+        await proctor.start();
+        document.getElementById("guardStatus").textContent = "Exam active & guarded";
+      });
+    })();
+  </script>
+</body>
+</html>
