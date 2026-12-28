@@ -48,6 +48,7 @@ create policy "Users can create schools"
   on public.schools for insert to authenticated
   with check (created_by = (select auth.uid()));
 
+drop policy if exists "School members can read their schools" on public.schools;
 drop policy if exists "Members can read their schools" on public.schools;
 create policy "Members can read their schools"
   on public.schools for select to authenticated
