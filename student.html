@@ -91,7 +91,53 @@
         }
       });
 
+      
+      async function syncExamPauseGuard() {
+        const sb = window.EGP_Supabase?.getClient?.();
+        const startBtn = document.getElementById("startExamBtn");
+        const guardEl = document.getElementById("guardStatus");
+        if (!sb || !examId || examId === "demo-exam") return;
+
+        const { data, error } = await sb
+          .from("school_exams")
+          .select("id, title, status, is_active, allow_camera_fallback, duration_minutes")
+          .eq("id", examId)
+          .maybeSingle();
+
+        if (error || !data) return;
+        if (data.title) document.getElementById("examTitle").textContent = data.title;
+        proctor.allowCameraFallback = Boolean(data.allow_camera_fallback);
+
+        const isPaused = String(data.status || "").toUpperCase() === "PAUSED" || data.is_active === false;
+        const isClosed = String(data.status || "").toUpperCase() === "CLOSED";
+
+        engine.setPaused(isPaused || isClosed);
+        proctor.setPaused(isPaused || isClosed);
+
+        if (startBtn) startBtn.disabled = isPaused || isClosed;
+        if (guardEl) {
+          if (isClosed) guardEl.textContent = "Exam is CLOSED.";
+          else if (isPaused) guardEl.textContent = "Exam is PAUSED by instructor.";
+        }
+      }
+
+      syncExamPauseGuard();
+      const sbLive = window.EGP_Supabase?.getClient?.();
+      if (sbLive && examId && examId !== "demo-exam") {
+        sbLive
+          .channel("egp-exam-status:" + examId)
+          .on("postgres_changes", {
+            event: "UPDATE",
+            schema: "public",
+            table: "school_exams",
+            filter: "id=eq." + examId
+          }, () => syncExamPauseGuard())
+          .subscribe();
+      }
+
       document.getElementById("startExamBtn")?.addEventListener("click", async () => {
+        await syncExamPauseGuard();
+        if (document.getElementById("startExamBtn")?.disabled) return;
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen().catch(() => {});
         }
