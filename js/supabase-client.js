@@ -1,5 +1,5 @@
 (() => {
-  const SUPABASE_URL = "https://lsrggezqkhlthvflfdd.supabase.co";
+  const SUPABASE_URL = "https://lsgrggezwkqhlthvfldd.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_E7NfqKCWaf3FvSvqvYQoQg_5z5B57by";
 
   let clientInstance = null;
