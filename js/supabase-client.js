@@ -1,6 +1,6 @@
 (() => {
   const SUPABASE_URL = "https://lsrggezqkhlthvflfdd.supabase.co";
-  const SUPABASE_ANON_KEY = "REPLACE_WITH_YOUR_SUPABASE_ANON_KEY";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_E7NfqKCWaf3FvSvqvYQoQg_5z5B57by";
 
   let clientInstance = null;
 
@@ -10,7 +10,7 @@
       console.warn("ExamGuard Pro: Supabase SDK not loaded yet.");
       return null;
     }
-    clientInstance = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    clientInstance = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
