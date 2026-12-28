@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b16">
+  <title>ExamGuard Pro · Platform Admin</title>
+  <link rel="stylesheet" href="./css/main.css">
+  <style>
+    .admin-wrap{width:min(1080px,92vw);margin:38px auto 64px}
+    .admin-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}
+    .eyebrow{color:var(--accent-cyan);font-size:.75rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+    .admin-title{font-size:clamp(1.7rem,4vw,2.5rem);margin:5px 0}
+    .panel{background:var(--bg-surface);border:1px solid var(--border);border-radius:18px;padding:24px}
+    .auth-panel{max-width:460px;margin:8vh auto}
+    .field{display:grid;gap:7px;margin:15px 0}
+    .field label{font-size:.88rem;color:var(--text-muted)}
+    .field input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--border);background:#0b1021;color:var(--text-primary);font:inherit}
+    .wide{width:100%}
+    .notice{padding:12px 14px;border:1px solid var(--border);border-radius:10px;color:var(--text-muted);font-size:.9rem}
+    .notice.error{border-color:rgba(248,113,113,.5);color:#fecaca}
+    .notice.good{border-color:rgba(52,211,153,.4);color:#a7f3d0}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+    .stat strong{display:block;font-size:1.7rem;margin-top:6px}
+    .stat span{font-size:.82rem;color:var(--text-muted)}
+    .section-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .hidden{display:none!important}
+    @media(max-width:650px){.admin-head{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:1fr}.panel{padding:18px}}
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="container topbar-inner">
+    <a class="brand" href="./index.html">EXAMGUARD <span style="color:var(--accent-cyan)">PRO</span></a>
+    <span class="muted">Platform control center</span>
+  </div></header>
+
+  <main class="admin-wrap">
+    <section id="loginPanel" class="panel auth-panel">
+      <div class="eyebrow">Restricted access</div>
+      <h1 class="admin-title">Platform Admin</h1>
+      <p class="muted">Sign in with the administrator account provisioned for this ExamGuard Pro project.</p>
+      <form id="loginForm">
+        <div class="field"><label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+        <button class="btn btn-primary wide" id="loginButton" type="submit">Sign in securely</button>
+      </form>
+      <p id="loginMessage" class="notice hidden" role="status" aria-live="polite"></p>
+      <p class="muted" style="font-size:.8rem;margin-bottom:0">No public registration. Access is granted separately by the project owner.</p>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="admin-head">
+        <div><div class="eyebrow">ExamGuard Pro / System</div><h1 class="admin-title">Platform overview</h1><div class="muted" id="adminIdentity"></div></div>
+        <button class="btn btn-ghost" id="logoutButton" type="button">Sign out</button>
+      </div>
+      <div id="accessMessage" class="notice good">Administrator access verified.</div>
+      <div class="stats">
+        <article class="panel stat"><span>Platform role</span><strong>Super Admin</strong></article>
+        <article class="panel stat"><span>School management</span><strong>Next module</strong></article>
+        <article class="panel stat"><span>Security</span><strong>Restricted</strong></article>
+      </div>
+      <section class="panel">
+        <div class="section-row"><div><div class="eyebrow">Administration</div><h2 style="margin:5px 0">School management</h2></div><span class="notice">Not enabled yet</span></div>
+        <p class="muted">The super-admin sign-in and authorization gate are in place. School creation, suspension, owner invitations and cross-school reporting will be enabled only after their server-side authorization rules are installed and tested.</p>
+      </section>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script src="./js/superadmin.js"></script>
+</body>
+</html>
