@@ -19,7 +19,20 @@
   </header>
 
   <main class="container portal-shell">
-    <section style="display: flex; flex-direction: column; gap: 18px;">
+    <section class="card" id="staffAuthCard" style="grid-column: 1 / -1; margin-bottom: 18px;">
+      <h2 style="margin-top:0;">Staff sign in</h2>
+      <p class="muted">School staff accounts are created by the platform administrator. Public registration is disabled.</p>
+      <div class="grid-2">
+        <div class="field"><label for="staffEmail">Email</label><input id="staffEmail" type="email" autocomplete="username" /></div>
+        <div class="field"><label for="staffPassword">Password</label><input id="staffPassword" type="password" autocomplete="current-password" /></div>
+      </div>
+      <div class="nav-actions">
+        <button class="btn btn-primary" type="button" id="staffSignInBtn">Sign in</button>
+        <button class="btn" type="button" id="staffSignOutBtn" hidden>Sign out</button>
+        <span class="muted" id="staffAuthMessage" role="status"></span>
+      </div>
+    </section>
+    <section id="teacherWorkspace" style="display: flex; flex-direction: column; gap: 18px;" hidden>
       <div class="card">
         <h1 style="margin-top: 0;" data-i18n="teacherPortal">Teacher Portal</h1>
         <p class="muted" id="authStatus">Not registered yet.</p>
@@ -78,7 +91,7 @@
       </div>
     </section>
 
-    <aside class="card">
+    <aside class="card" id="teacherAlerts" hidden>
       <h2 style="margin-top: 0;">Violation Alerts</h2>
       <div id="alertList" class="alert-list"><p class="muted">No violation alerts yet.</p></div>
     </aside>
@@ -113,6 +126,36 @@
       applyTeacherLabels();
 
       const getSb = () => window.EGP_Supabase?.getClient?.();
+      const authMessage = (message) => setText("staffAuthMessage", message);
+      const refreshStaffSession = async () => {
+        const sb = getSb();
+        if (!sb) return;
+        const { data: { session } } = await sb.auth.getSession();
+        const signedIn = Boolean(session?.user);
+        document.getElementById("teacherWorkspace").hidden = !signedIn;
+        document.getElementById("teacherAlerts").hidden = !signedIn;
+        document.getElementById("staffSignInBtn").hidden = signedIn;
+        document.getElementById("staffSignOutBtn").hidden = !signedIn;
+        authMessage(signedIn ? "Signed in as " + session.user.email : "Sign in with your school staff account.");
+      };
+      document.getElementById("staffSignInBtn")?.addEventListener("click", async () => {
+        const sb = getSb();
+        const email = document.getElementById("staffEmail").value.trim();
+        const password = document.getElementById("staffPassword").value;
+        if (!sb || !email || !password) return authMessage("Enter your email and password.");
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        authMessage(error ? error.message : "Signed in.");
+        await refreshStaffSession();
+      });
+      document.getElementById("staffSignOutBtn")?.addEventListener("click", async () => {
+        const sb = getSb();
+        if (!sb) return;
+        const { error } = await sb.auth.signOut();
+        authMessage(error ? error.message : "Signed out.");
+        await refreshStaffSession();
+      });
+      getSb()?.auth.onAuthStateChange(() => { refreshStaffSession(); });
+      refreshStaffSession();
 
       const updateInvitePreview = () => {
         const schoolId = document.getElementById("schoolIdInput").value.trim() || "keranio_medhanialem";
@@ -138,8 +181,21 @@
         }
         const sb = getSb();
         if (!sb) return setText("authStatus", "Supabase client unavailable.");
-        const { error } = await sb.from("schools").upsert([{ code, name, contact_email: email }], { onConflict: "code" });
-        setText("authStatus", error ? `Error: ${error.message}` : `Registered: ${name} (${code})`);
+        const { data: { user } } = await sb.auth.getUser();
+        if (!user) return setText("authStatus", "Sign in before creating a school.");
+        const { data: school, error } = await sb.from("schools")
+          .insert([{ code, name, contact_email: email, created_by: user.id }])
+          .select("id, code, name")
+          .single();
+        if (error) {
+          setText("authStatus", `Error: ${error.message}`);
+          return;
+        }
+        const { error: membershipError } = await sb.from("school_memberships")
+          .insert([{ school_id: school.id, user_id: user.id, role: "owner" }]);
+        setText("authStatus", membershipError
+          ? `School created, but owner membership failed: ${membershipError.message}`
+          : `Registered: ${name} (${code})`);
         updateInvitePreview();
       });
 
