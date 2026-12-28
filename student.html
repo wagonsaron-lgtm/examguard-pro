@@ -27,7 +27,7 @@
         </div>
         <button class="btn btn-primary" type="button" id="startExamBtn">Start Exam</button>
       </div>
-      <canvas id="pdfSheetCanvas" class="canvas-frame" width="820" height="320" style="margin: 14px 0;"></canvas>
+      <canvas id="pdfSheetCanvas" class="canvas-frame" width="820" height="280" style="margin: 14px 0;"></canvas>
       <div id="questionsContainer"></div>
       <div class="nav-actions" style="margin-top: 16px;">
         <button class="btn btn-primary" type="button" id="submitExamBtn">Submit Exam</button>
@@ -49,15 +49,25 @@
   <script src="./js/exam-engine.js"></script>
   <script>
     (() => {
+      const params = new URLSearchParams(window.location.search);
+      const schoolId = params.get("school_id") || "keranio_medhanialem";
+      const slotId = params.get("slot") || params.get("slot_id") || "SLOT_1";
+      const studentName = params.get("student") || "Student_1";
+      const examId = params.get("exam_id") || "demo-exam";
+
+      const applyStudentLabels = () => {
+        const isAm = window.EGP_I18n?.getLang?.() === "am";
+        const startBtn = document.getElementById("startExamBtn");
+        const submitBtn = document.getElementById("submitExamBtn");
+        if (startBtn) startBtn.textContent = isAm ? "ፈተና ጀምር" : "Start Exam";
+        if (submitBtn) submitBtn.textContent = isAm ? "ፈተና አስገባ" : "Submit Exam";
+      };
+
       document.getElementById("langToggleBtn")?.addEventListener("click", () => {
         window.EGP_I18n.setLang(window.EGP_I18n.getLang() === "en" ? "am" : "en");
+        applyStudentLabels();
       });
-
-      const params = new URLSearchParams(window.location.search);
-      const schoolId = params.get("school_id") || "";
-      const slotId = params.get("slot") || params.get("slot_id") || "";
-      const studentName = params.get("student") || "Student";
-      const examId = params.get("exam_id") || "demo-exam";
+      applyStudentLabels();
 
       const engine = new window.EGP_ExamEngine({
         examId,
@@ -75,8 +85,32 @@
 
       engine.renderWatermarkCanvas(
         document.getElementById("pdfSheetCanvas"),
-        `${studentName} · ${schoolId || "SCHOOL"} · ${slotId || "SLOT"}`
+        `${studentName} · ${schoolId} · ${slotId}`
       );
+
+      const renderQuestions = (list) => {
+        const container = document.getElementById("questionsContainer");
+        if (!container) return;
+        if (!Array.isArray(list) || !list.length) {
+          container.innerHTML = `<p class="muted">No JSON MCQ questions attached; follow the exam sheet above.</p>`;
+          return;
+        }
+        const qs = engine.setQuestions(list);
+        container.innerHTML = qs.map((q, idx) => {
+          const opts = (q.shuffledOptions || []).map((opt) => {
+            const checked = engine.answers[q.id] === opt ? "checked" : "";
+            return `<label style="display:block;margin:6px 0;"><input type="radio" name="q_${q.id}" value="${opt}" ${checked} /> ${opt}</label>`;
+          }).join("");
+          return `<div class="card" style="margin-bottom:12px;"><strong>Q${idx + 1}. ${q.prompt || q.question || ""}</strong>${opts}</div>`;
+        }).join("");
+
+        container.querySelectorAll("input[type='radio']").forEach((inp) => {
+          inp.addEventListener("change", () => {
+            const qId = inp.name.replace(/^q_/, "");
+            engine.setAnswer(qId, inp.value);
+          });
+        });
+      };
 
       const proctor = new window.EGP_ProctorAI({
         videoEl: document.getElementById("proctorVideo"),
@@ -91,7 +125,20 @@
         }
       });
 
-      
+      let presenceChannel = null;
+      const joinPresence = async () => {
+        const sb = window.EGP_Supabase?.getClient?.();
+        if (!sb || presenceChannel) return;
+        presenceChannel = sb.channel(`egp-room:${schoolId}:${examId}`, {
+          config: { presence: { key: `${studentName}_${slotId}` } }
+        });
+        presenceChannel.subscribe(async (status) => {
+          if (status === "SUBSCRIBED") {
+            await presenceChannel.track({ student_name: studentName, slot: slotId, at: new Date().toISOString() });
+          }
+        });
+      };
+
       async function syncExamPauseGuard() {
         const sb = window.EGP_Supabase?.getClient?.();
         const startBtn = document.getElementById("startExamBtn");
@@ -100,24 +147,23 @@
 
         const { data, error } = await sb
           .from("school_exams")
-          .select("id, title, status, is_active, allow_camera_fallback, duration_minutes")
+          .select("id, title, status, is_active, allow_camera_fallback, questions_json")
           .eq("id", examId)
           .maybeSingle();
 
         if (error || !data) return;
         if (data.title) document.getElementById("examTitle").textContent = data.title;
         proctor.allowCameraFallback = Boolean(data.allow_camera_fallback);
+        renderQuestions(data.questions_json);
 
         const isPaused = String(data.status || "").toUpperCase() === "PAUSED" || data.is_active === false;
         const isClosed = String(data.status || "").toUpperCase() === "CLOSED";
 
         engine.setPaused(isPaused || isClosed);
         proctor.setPaused(isPaused || isClosed);
-
         if (startBtn) startBtn.disabled = isPaused || isClosed;
         if (guardEl) {
-          if (isClosed) guardEl.textContent = "Exam is CLOSED.";
-          else if (isPaused) guardEl.textContent = "Exam is PAUSED by instructor.";
+          guardEl.textContent = isClosed ? "Exam is CLOSED." : isPaused ? "Exam is PAUSED by instructor." : "Ready to start.";
         }
       }
 
@@ -126,12 +172,7 @@
       if (sbLive && examId && examId !== "demo-exam") {
         sbLive
           .channel("egp-exam-status:" + examId)
-          .on("postgres_changes", {
-            event: "UPDATE",
-            schema: "public",
-            table: "school_exams",
-            filter: "id=eq." + examId
-          }, () => syncExamPauseGuard())
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "school_exams", filter: "id=eq." + examId }, () => syncExamPauseGuard())
           .subscribe();
       }
 
@@ -143,7 +184,15 @@
         }
         engine.start();
         await proctor.start();
+        await joinPresence();
         document.getElementById("guardStatus").textContent = "Exam active & guarded";
+      });
+
+      document.getElementById("submitExamBtn")?.addEventListener("click", () => {
+        engine.saveNow();
+        engine.stop();
+        proctor.stop();
+        document.getElementById("guardStatus").textContent = "Exam submitted & saved locally.";
       });
     })();
   </script>

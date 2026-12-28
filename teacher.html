@@ -20,10 +20,9 @@
 
   <main class="container portal-shell">
     <section style="display: flex; flex-direction: column; gap: 18px;">
-      <!-- 1. School Registration & Session -->
       <div class="card">
         <h1 style="margin-top: 0;" data-i18n="teacherPortal">Teacher Portal</h1>
-        <p class="muted" id="authStatus">Not registered / signed in yet.</p>
+        <p class="muted" id="authStatus">Not registered yet.</p>
         <div class="grid-2">
           <div class="field">
             <label for="schoolNameInput">School Name</label>
@@ -31,7 +30,7 @@
           </div>
           <div class="field">
             <label for="schoolIdInput">School ID / Code</label>
-            <input id="schoolIdInput" type="text" placeholder="keranio_medhanialem" />
+            <input id="schoolIdInput" type="text" value="keranio_medhanialem" />
           </div>
           <div class="field">
             <label for="instructorEmailInput">Instructor Email (Optional)</label>
@@ -50,7 +49,6 @@
         </div>
       </div>
 
-      <!-- 2. Exam Upload -->
       <div class="card">
         <h2 style="margin-top: 0;">Upload Exam</h2>
         <div class="grid-2">
@@ -73,7 +71,6 @@
         </div>
       </div>
 
-      <!-- 3. Live Students Roster -->
       <div class="card">
         <h2 style="margin-top: 0;">Active Students (Live)</h2>
         <div id="presenceList"><p class="muted">No active students online.</p></div>
@@ -93,22 +90,19 @@
   <script src="./js/teacher-wall.js"></script>
   <script>
     (() => {
-      const setStatus = (id, msg) => {
+      const setText = (id, msg) => {
         const el = document.getElementById(id);
         if (el) el.textContent = msg;
       };
 
       const applyTeacherLabels = () => {
         const isAm = window.EGP_I18n?.getLang?.() === "am";
-        const map = {
-          authStatus: isAm ? "ገና አልተመዘገበም ወይም አልገባም።" : "Not registered / signed in yet.",
-          registerSchoolBtn: isAm ? "ትምህርት ቤት መዝግብ" : "Register School",
-          connectWallBtn: isAm ? "ቀጥታ ግድግዳ አገናኝ" : "Connect Live Wall",
-          pauseExamBtn: isAm ? "ፈተና አቁም (Pause)" : "Pause Exam",
-          resumeExamBtn: isAm ? "ፈተና ቀጥል (Resume)" : "Resume Exam",
-          uploadExamBtn: isAm ? "ፈተና ጫን" : "Upload Exam"
-        };
-        Object.entries(map).forEach(([id, text]) => setStatus(id, text));
+        setText("authStatus", isAm ? "ገና አልተመዘገበም።" : "Not registered yet.");
+        setText("registerSchoolBtn", isAm ? "ትምህርት ቤት መዝግብ" : "Register School");
+        setText("connectWallBtn", isAm ? "ቀጥታ ግድግዳ አገናኝ" : "Connect Live Wall");
+        setText("pauseExamBtn", isAm ? "ፈተና አቁም" : "Pause Exam");
+        setText("resumeExamBtn", isAm ? "ፈተና ቀጥል" : "Resume Exam");
+        setText("uploadExamBtn", isAm ? "ፈተና ጫን" : "Upload Exam");
       };
 
       document.getElementById("langToggleBtn")?.addEventListener("click", () => {
@@ -116,7 +110,7 @@
         window.EGP_I18n.setLang(next);
         applyTeacherLabels();
       });
-      document.addEventListener("DOMContentLoaded", applyTeacherLabels);
+      applyTeacherLabels();
 
       const getSb = () => window.EGP_Supabase?.getClient?.();
 
@@ -124,7 +118,10 @@
         const schoolId = document.getElementById("schoolIdInput").value.trim() || "keranio_medhanialem";
         const examId = document.getElementById("examIdInput").value.trim() || "demo-exam";
         const base = `${window.location.origin}${window.location.pathname.replace(/teacher\.html$/i, "student.html")}`;
-        setStatus("studentInviteLink", `Student Link: ${base}?school_id=${encodeURIComponent(schoolId)}&exam_id=${encodeURIComponent(examId)}&student=Student_1`);
+        setText(
+          "studentInviteLink",
+          `Student Link: ${base}?school_id=${encodeURIComponent(schoolId)}&exam_id=${encodeURIComponent(examId)}&student=Student_1`
+        );
       };
 
       document.getElementById("schoolIdInput")?.addEventListener("input", updateInvitePreview);
@@ -132,22 +129,17 @@
       updateInvitePreview();
 
       document.getElementById("registerSchoolBtn")?.addEventListener("click", async () => {
-        const schoolName = document.getElementById("schoolNameInput").value.trim();
-        const schoolCode = document.getElementById("schoolIdInput").value.trim();
+        const name = document.getElementById("schoolNameInput").value.trim();
+        const code = document.getElementById("schoolIdInput").value.trim();
         const email = document.getElementById("instructorEmailInput").value.trim() || null;
-        if (!schoolName || !schoolCode) {
-          setStatus("authStatus", "Enter both School Name and School ID.");
+        if (!name || !code) {
+          setText("authStatus", "Enter both School Name and School ID.");
           return;
         }
         const sb = getSb();
-        if (!sb) {
-          setStatus("authStatus", "Supabase client unavailable.");
-          return;
-        }
-        const { error } = await sb
-          .from("schools")
-          .upsert([{ code: schoolCode, name: schoolName, contact_email: email }], { onConflict: "code" });
-        setStatus("authStatus", error ? `Registration failed: ${error.message}` : `Registered: ${schoolName} (${schoolCode})`);
+        if (!sb) return setText("authStatus", "Supabase client unavailable.");
+        const { error } = await sb.from("schools").upsert([{ code, name, contact_email: email }], { onConflict: "code" });
+        setText("authStatus", error ? `Error: ${error.message}` : `Registered: ${name} (${code})`);
         updateInvitePreview();
       });
 
@@ -157,45 +149,34 @@
         const duration = Number(document.getElementById("examDurationInput").value || 60);
         const file = document.getElementById("examFileInput").files?.[0];
         const sb = getSb();
+        if (!schoolCode) return setText("uploadStatus", "Enter School ID first.");
+        if (!sb) return setText("uploadStatus", "Supabase client unavailable.");
 
-        if (!schoolCode) {
-          setStatus("uploadStatus", "Enter School ID first.");
-          return;
-        }
-        if (!sb) {
-          setStatus("uploadStatus", "Supabase client unavailable.");
-          return;
-        }
-
+        let questionsJson = [];
         let filePath = null;
         if (file) {
+          if (file.name.toLowerCase().endsWith(".json")) {
+            try {
+              const parsed = JSON.parse(await file.text());
+              if (Array.isArray(parsed)) questionsJson = parsed;
+            } catch (_) {
+              return setText("uploadStatus", "Invalid JSON questions file.");
+            }
+          }
           filePath = `${schoolCode}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
           const { error: upErr } = await sb.storage.from("exam-papers").upload(filePath, file, { upsert: false });
-          if (upErr) {
-            setStatus("uploadStatus", `File upload error: ${upErr.message}`);
-            return;
-          }
+          if (upErr) return setText("uploadStatus", `Upload error: ${upErr.message}`);
         }
 
         const { data, error } = await sb
           .from("school_exams")
-          .insert([{
-            school_id: schoolCode,
-            title,
-            duration_minutes: duration,
-            file_path: filePath,
-            status: "ACTIVE",
-            is_active: true
-          }])
+          .insert([{ school_id: schoolCode, title, duration_minutes: duration, file_path: filePath, questions_json: questionsJson, status: "ACTIVE", is_active: true }])
           .select("id")
           .single();
 
-        if (error) {
-          setStatus("uploadStatus", `Exam save error: ${error.message}`);
-          return;
-        }
+        if (error) return setText("uploadStatus", `Save error: ${error.message}`);
         document.getElementById("examIdInput").value = data.id;
-        setStatus("uploadStatus", `Uploaded. Exam ID: ${data.id}`);
+        setText("uploadStatus", `Uploaded. Exam ID: ${data.id}`);
         updateInvitePreview();
       });
 
@@ -216,12 +197,16 @@
 
       document.getElementById("pauseExamBtn")?.addEventListener("click", async () => {
         const examId = document.getElementById("examIdInput").value.trim();
-        await wall?.setExamStatus(examId, "PAUSED");
+        const sb = getSb();
+        if (!sb || !examId) return;
+        await sb.from("school_exams").update({ status: "PAUSED", is_active: false }).eq("id", examId);
       });
 
       document.getElementById("resumeExamBtn")?.addEventListener("click", async () => {
         const examId = document.getElementById("examIdInput").value.trim();
-        await wall?.setExamStatus(examId, "ACTIVE");
+        const sb = getSb();
+        if (!sb || !examId) return;
+        await sb.from("school_exams").update({ status: "ACTIVE", is_active: true }).eq("id", examId);
       });
     })();
   </script>
