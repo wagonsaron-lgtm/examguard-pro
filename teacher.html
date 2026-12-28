@@ -12,54 +12,78 @@
     <div class="container topbar-inner">
       <a class="brand" href="./index.html" data-i18n="brand">ExamGuard Pro</a>
       <div class="nav-actions">
-        <button class="btn" type="button" id="langToggleBtn">አማርኛ / EN</button>
-
-cat <<'EOF' > teacher.html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Teacher Control Room — ExamGuard Pro</title>
-  <link rel="stylesheet" href="./css/main.css" />
-  <link rel="stylesheet" href="./css/portals.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="./index.html" data-i18n="brand">ExamGuard Pro</a>
-      <div class="nav-actions">
+        <a class="btn btn-ghost" href="./student.html" data-i18n="studentPortal">Student Portal</a>
         <button class="btn" type="button" id="langToggleBtn">አማርኛ / EN</button>
       </div>
     </div>
   </header>
 
   <main class="container portal-shell">
-    <section class="card">
-      <h1 style="margin-top: 0;">Instructor Controls</h1>
-      <div class="grid-2">
-        <div class="field">
-          <label for="schoolIdInput">School ID</label>
-          <input id="schoolIdInput" type="text" placeholder="keranio_medhanialem" />
+    <section style="display: flex; flex-direction: column; gap: 18px;">
+      <!-- 1. School Registration & Session -->
+      <div class="card">
+        <h1 style="margin-top: 0;" data-i18n="teacherPortal">Teacher Portal</h1>
+        <p class="muted" id="authStatus">Not registered / signed in yet.</p>
+        <div class="grid-2">
+          <div class="field">
+            <label for="schoolNameInput">School Name</label>
+            <input id="schoolNameInput" type="text" placeholder="Keranio Medhanialem Secondary School" />
+          </div>
+          <div class="field">
+            <label for="schoolIdInput">School ID / Code</label>
+            <input id="schoolIdInput" type="text" placeholder="keranio_medhanialem" />
+          </div>
+          <div class="field">
+            <label for="instructorEmailInput">Instructor Email (Optional)</label>
+            <input id="instructorEmailInput" type="email" placeholder="instructor@school.edu.et" />
+          </div>
+          <div class="field">
+            <label for="examIdInput">Active Exam ID</label>
+            <input id="examIdInput" type="text" placeholder="exam-uuid" />
+          </div>
         </div>
-        <div class="field">
-          <label for="examIdInput">Exam ID</label>
-          <input id="examIdInput" type="text" placeholder="exam-uuid" />
+        <div class="nav-actions">
+          <button class="btn btn-primary" type="button" id="registerSchoolBtn">Register School</button>
+          <button class="btn" type="button" id="connectWallBtn">Connect Live Wall</button>
+          <button class="btn" type="button" id="pauseExamBtn">Pause Exam</button>
+          <button class="btn" type="button" id="resumeExamBtn">Resume Exam</button>
         </div>
-      </div>
-      <div class="nav-actions">
-        <button class="btn btn-primary" type="button" id="connectWallBtn">Connect Live Wall</button>
-        <button class="btn" type="button" id="pauseExamBtn">Pause Exam</button>
-        <button class="btn" type="button" id="resumeExamBtn">Resume Exam</button>
       </div>
 
-      <h2 style="margin-top: 24px;">Active Students</h2>
-      <div id="presenceList"></div>
+      <!-- 2. Exam Upload -->
+      <div class="card">
+        <h2 style="margin-top: 0;">Upload Exam</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="examTitleInput">Exam Title</label>
+            <input id="examTitleInput" type="text" placeholder="Grade 12 Physics Midterm" />
+          </div>
+          <div class="field">
+            <label for="examDurationInput">Duration (Minutes)</label>
+            <input id="examDurationInput" type="number" min="5" max="300" value="60" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="examFileInput">Exam File (PDF or JSON Questions)</label>
+          <input id="examFileInput" type="file" accept=".pdf,.json" />
+        </div>
+        <div class="nav-actions">
+          <button class="btn btn-primary" type="button" id="uploadExamBtn">Upload Exam</button>
+          <span id="uploadStatus" class="muted"></span>
+        </div>
+      </div>
+
+      <!-- 3. Live Students Roster -->
+      <div class="card">
+        <h2 style="margin-top: 0;">Active Students (Live)</h2>
+        <div id="presenceList"><p class="muted">No active students online.</p></div>
+        <div id="studentInviteLink" class="muted" style="margin-top: 12px; word-break: break-all;"></div>
+      </div>
     </section>
 
     <aside class="card">
       <h2 style="margin-top: 0;">Violation Alerts</h2>
-      <div id="alertList" class="alert-list"></div>
+      <div id="alertList" class="alert-list"><p class="muted">No violation alerts yet.</p></div>
     </aside>
   </main>
 
@@ -69,8 +93,110 @@ cat <<'EOF' > teacher.html
   <script src="./js/teacher-wall.js"></script>
   <script>
     (() => {
+      const setStatus = (id, msg) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = msg;
+      };
+
+      const applyTeacherLabels = () => {
+        const isAm = window.EGP_I18n?.getLang?.() === "am";
+        const map = {
+          authStatus: isAm ? "ገና አልተመዘገበም ወይም አልገባም።" : "Not registered / signed in yet.",
+          registerSchoolBtn: isAm ? "ትምህርት ቤት መዝግብ" : "Register School",
+          connectWallBtn: isAm ? "ቀጥታ ግድግዳ አገናኝ" : "Connect Live Wall",
+          pauseExamBtn: isAm ? "ፈተና አቁም (Pause)" : "Pause Exam",
+          resumeExamBtn: isAm ? "ፈተና ቀጥል (Resume)" : "Resume Exam",
+          uploadExamBtn: isAm ? "ፈተና ጫን" : "Upload Exam"
+        };
+        Object.entries(map).forEach(([id, text]) => setStatus(id, text));
+      };
+
       document.getElementById("langToggleBtn")?.addEventListener("click", () => {
-        window.EGP_I18n.setLang(window.EGP_I18n.getLang() === "en" ? "am" : "en");
+        const next = window.EGP_I18n.getLang() === "en" ? "am" : "en";
+        window.EGP_I18n.setLang(next);
+        applyTeacherLabels();
+      });
+      document.addEventListener("DOMContentLoaded", applyTeacherLabels);
+
+      const getSb = () => window.EGP_Supabase?.getClient?.();
+
+      const updateInvitePreview = () => {
+        const schoolId = document.getElementById("schoolIdInput").value.trim() || "keranio_medhanialem";
+        const examId = document.getElementById("examIdInput").value.trim() || "demo-exam";
+        const base = `${window.location.origin}${window.location.pathname.replace(/teacher\.html$/i, "student.html")}`;
+        setStatus("studentInviteLink", `Student Link: ${base}?school_id=${encodeURIComponent(schoolId)}&exam_id=${encodeURIComponent(examId)}&student=Student_1`);
+      };
+
+      document.getElementById("schoolIdInput")?.addEventListener("input", updateInvitePreview);
+      document.getElementById("examIdInput")?.addEventListener("input", updateInvitePreview);
+      updateInvitePreview();
+
+      document.getElementById("registerSchoolBtn")?.addEventListener("click", async () => {
+        const schoolName = document.getElementById("schoolNameInput").value.trim();
+        const schoolCode = document.getElementById("schoolIdInput").value.trim();
+        const email = document.getElementById("instructorEmailInput").value.trim() || null;
+        if (!schoolName || !schoolCode) {
+          setStatus("authStatus", "Enter both School Name and School ID.");
+          return;
+        }
+        const sb = getSb();
+        if (!sb) {
+          setStatus("authStatus", "Supabase client unavailable.");
+          return;
+        }
+        const { error } = await sb
+          .from("schools")
+          .upsert([{ code: schoolCode, name: schoolName, contact_email: email }], { onConflict: "code" });
+        setStatus("authStatus", error ? `Registration failed: ${error.message}` : `Registered: ${schoolName} (${schoolCode})`);
+        updateInvitePreview();
+      });
+
+      document.getElementById("uploadExamBtn")?.addEventListener("click", async () => {
+        const schoolCode = document.getElementById("schoolIdInput").value.trim();
+        const title = document.getElementById("examTitleInput").value.trim() || "Untitled Exam";
+        const duration = Number(document.getElementById("examDurationInput").value || 60);
+        const file = document.getElementById("examFileInput").files?.[0];
+        const sb = getSb();
+
+        if (!schoolCode) {
+          setStatus("uploadStatus", "Enter School ID first.");
+          return;
+        }
+        if (!sb) {
+          setStatus("uploadStatus", "Supabase client unavailable.");
+          return;
+        }
+
+        let filePath = null;
+        if (file) {
+          filePath = `${schoolCode}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+          const { error: upErr } = await sb.storage.from("exam-papers").upload(filePath, file, { upsert: false });
+          if (upErr) {
+            setStatus("uploadStatus", `File upload error: ${upErr.message}`);
+            return;
+          }
+        }
+
+        const { data, error } = await sb
+          .from("school_exams")
+          .insert([{
+            school_id: schoolCode,
+            title,
+            duration_minutes: duration,
+            file_path: filePath,
+            status: "ACTIVE",
+            is_active: true
+          }])
+          .select("id")
+          .single();
+
+        if (error) {
+          setStatus("uploadStatus", `Exam save error: ${error.message}`);
+          return;
+        }
+        document.getElementById("examIdInput").value = data.id;
+        setStatus("uploadStatus", `Uploaded. Exam ID: ${data.id}`);
+        updateInvitePreview();
       });
 
       let wall = null;
