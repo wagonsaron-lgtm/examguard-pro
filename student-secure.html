@@ -220,6 +220,10 @@
         sessionStorage.setItem(TOKEN_KEY, result.attempt_token);
         renderExam();
       } catch (error) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        session = null;
+        $("examPanel").classList.add("hidden");
+        $("accessPanel").classList.remove("hidden");
         showMessage("accessMessage", error.message, "error");
       } finally {
         $("startBtn").disabled = false;
@@ -233,6 +237,9 @@
         renderExam();
       } catch (error) {
         sessionStorage.removeItem(TOKEN_KEY);
+        session = null;
+        $("examPanel").classList.add("hidden");
+        $("accessPanel").classList.remove("hidden");
         showMessage("accessMessage", error.message + " Enter a new code if your school issues one.", "error");
       }
     }
