@@ -55,7 +55,7 @@ begin
     null;
   end;
 
-  submitted := public.submit_exam_attempt(repeat('b', 64), '[1,2]'::jsonb);
+  submitted := public.submit_exam_attempt(repeat('b', 64), '[1,1]'::jsonb);
   if (submitted ->> 'score')::integer <> 1 then
     raise exception 'server-side score was incorrect';
   end if;
@@ -64,7 +64,7 @@ begin
   end if;
 
   begin
-    perform public.submit_exam_attempt(repeat('b', 64), '[1,2]'::jsonb);
+    perform public.submit_exam_attempt(repeat('b', 64), '[1,1]'::jsonb);
     raise exception 'duplicate submission was accepted';
   exception when sqlstate 'P0001' then
     if sqlerrm not like '%ATTEMPT_ALREADY_SUBMITTED%' then
