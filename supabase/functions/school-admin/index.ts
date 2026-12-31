@@ -85,6 +85,31 @@ Deno.serve(async (req: Request) => {
       return json(400, { error: "A valid action is required." });
     }
 
+    // Teacher workspace school discovery is limited to schools with an active staff membership.
+    if (body.action === "list_staff_schools") {
+      const { data: memberships, error: membershipsError } = await admin
+        .from("school_memberships")
+        .select("school_id,role")
+        .eq("user_id", authData.user.id)
+        .in("role", ["owner", "admin", "teacher", "invigilator"]);
+      if (membershipsError) {
+        console.error("Staff school lookup failed:", membershipsError.message);
+        return json(500, { error: "Could not load your assigned schools." });
+      }
+      const schoolIds = [...new Set((memberships ?? []).map((row) => row.school_id))];
+      if (!schoolIds.length) return json(200, { schools: [] });
+      const { data: rows, error } = await admin.from("schools")
+        .select("id,name,status").in("id", schoolIds).order("name", { ascending: true });
+      if (error) {
+        console.error("Staff school details lookup failed:", error.message);
+        return json(500, { error: "Could not load school details." });
+      }
+      const roleBySchool = new Map((memberships ?? []).map((row) => [row.school_id, row.role]));
+      return json(200, { schools: (rows ?? []).map((row) => ({
+        id: row.id, name: row.name, status: row.status, role: roleBySchool.get(row.id) ?? null
+      })) });
+    }
+
     // Return only schools this signed-in user manages. This keeps school discovery
     // server-side instead of depending on browser queries to privileged membership data.
     if (body.action === "list_managed_schools") {
@@ -153,8 +178,12 @@ Deno.serve(async (req: Request) => {
       console.error("School administrator membership lookup failed:", membershipLookupError.message);
       return json(500, { error: "Could not verify your school permissions." });
     }
-    if (!membership || !["owner", "admin"].includes(membership.role)) {
-      return json(403, { error: "Only this school's owner or administrator can manage teachers." });
+    if (!membership || !["owner", "admin", "teacher", "invigilator"].includes(membership.role)) {
+      return json(403, { error: "You do not have staff access to this school." });
+    }
+    const staffReadOnlyActions = ["list_exams", "list_exam_attempts", "list_exam_events"];
+    if (["teacher", "invigilator"].includes(membership.role) && !staffReadOnlyActions.includes(body.action)) {
+      return json(403, { error: "Teacher and invigilator accounts have read-only monitoring access." });
     }
 
     const audit = async (
