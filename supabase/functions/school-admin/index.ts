@@ -28,6 +28,17 @@ function isUuid(value: unknown): value is string {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function randomHex(bytes = 32): string {
+  const values = crypto.getRandomValues(new Uint8Array(bytes));
+  return Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "Method not allowed." });
@@ -224,7 +235,7 @@ Deno.serve(async (req: Request) => {
         ? { items: questions.map((question) => ({ type: String(question.type || "mcq").toLowerCase() })) }
         : questions.map((question) => ({
             q: String(question.q ?? question.question ?? question.prompt).trim(),
-            options: question.options.map((option) => option.trim())
+            options: (question.options as string[]).map((option: string) => option.trim())
           }));
 
       const { data: exam, error } = await admin
