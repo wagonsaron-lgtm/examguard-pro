@@ -135,7 +135,11 @@
         "<tr><td>" + escapeHtml(t.email) + "</td><td><span class='pill'>" + escapeHtml(t.role) + "</span></td><td>" +
         escapeHtml(t.created_at ? new Date(t.created_at).toLocaleDateString() : "—") + "</td></tr>"
       ).join("") : '<tr><td colspan="3" class="muted">No teachers have been invited yet.</td></tr>';
-    } catch (error) { message("appMessage", error.message, "error"); }
+      return true;
+    } catch (error) {
+      message("appMessage", error.message, "error");
+      return false;
+    }
   }
 
   async function showApp(session) {
@@ -164,14 +168,16 @@
     try {
       const result = await invoke("invite_teacher", { email: $("teacherEmail").value.trim() });
       $("teacherEmail").value = "";
-      await loadTeachers();
+      const teachersLoaded = await loadTeachers();
       if (result.warning) {
         message("appMessage", "Invitation sent to " + result.teacher.email + ". " + result.warning, "error");
+      } else if (!teachersLoaded) {
+        message("appMessage", "Invitation sent to " + result.teacher.email + ", but the teacher list could not refresh. Use Refresh to try again.", "error");
       } else {
         message("appMessage", "Invitation sent to " + result.teacher.email + ".", "success");
       }
     } catch (error) { message("appMessage", error.message, "error"); }
-    finally { $("inviteBtn").disabled = false; }
+    finally { $("inviteBtn").disabled = selectedSchool()?.status !== "active"; }
   });
 
   $("schoolSelect").addEventListener("change", loadTeachers);
