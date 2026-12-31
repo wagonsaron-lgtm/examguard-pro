@@ -52,7 +52,7 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 - The new migration has not been applied. The new tables and RPCs do not exist in the connected production database yet.
 - Existing public policies on `school_exams`, `exam_violations`, `school_invites`, and `schools` have **not** been changed. The legacy student and teacher pages may still use those paths.
 - Do not route all students to `student-secure.html` or remove the legacy policies until the complete proctoring and violation-event workflow has been migrated and verified.
-- No Deno type-check, SQL migration test, browser test, or end-to-end exam test has been run.
+- GitHub Actions Deno type-checks for all three Edge Functions pass. The SQL migration has not been executed or tested against PostgreSQL, and no browser or end-to-end exam test has been run.
 
 ## Required validation before deployment
 
