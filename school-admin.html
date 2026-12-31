@@ -241,6 +241,7 @@
         });
       });
     } catch (error) {
+      $("issueExamAccessBtn").disabled = true;
       message("appMessage", error.message, "error");
     }
   }
