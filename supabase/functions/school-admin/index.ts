@@ -214,6 +214,15 @@ Deno.serve(async (req: Request) => {
         if (!pdfDataUrl || !/^data:application\/pdf;base64,/i.test(pdfDataUrl) || pdfDataUrl.length > 4_000_000) {
           return json(400, { error: "Upload a PDF smaller than approximately 3 MB." });
         }
+        try {
+          const encodedPdf = pdfDataUrl.slice(pdfDataUrl.indexOf(",") + 1);
+          const pdfHeader = atob(encodedPdf.slice(0, 16));
+          if (!pdfHeader.startsWith("%PDF-")) {
+            return json(400, { error: "The selected file does not have a valid PDF header." });
+          }
+        } catch (_) {
+          return json(400, { error: "The selected PDF file could not be validated." });
+        }
         if (questions.some((question) =>
           !question || typeof question !== "object" || Array.isArray(question) ||
           !["mcq", "tf"].includes(String(question.type || "mcq").toLowerCase())
