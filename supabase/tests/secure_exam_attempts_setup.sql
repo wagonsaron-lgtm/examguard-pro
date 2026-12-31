@@ -28,3 +28,7 @@ create table if not exists public.school_exams (
   status text not null,
   allow_camera_fallback boolean not null default true
 );
+
+-- Match the Supabase service role's fixture-management privileges in this
+-- isolated test database. These grants do not apply to the production project.
+grant all on public.schools, public.school_exams to service_role;
