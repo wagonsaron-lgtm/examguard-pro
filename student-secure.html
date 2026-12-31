@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Secure Student Exam — ExamGuard Pro</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d18;--panel:#111b2d;--line:#26364d;--text:#e7eef8;--muted:#9aabc0;--accent:#38bdf8;--good:#34d399;--bad:#fb7185}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(circle at 12% 0%,#123047 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+    header{border-bottom:1px solid var(--line);padding:16px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .brand{font-weight:800;letter-spacing:.08em}.brand span{color:var(--accent)}
+    main{width:min(980px,calc(100% - 28px));margin:28px auto 60px}
+    .panel{background:rgba(17,27,45,.94);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 16px 40px #0003}
+    h1,h2{margin:0 0 8px}h1{font-size:1.35rem}h2{font-size:1.05rem}
+    p{margin:6px 0;color:var(--muted)}label{display:block;margin:12px 0 6px;color:#c6d4e5;font-weight:600}
+    input[type=text],input[type=number]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#091321;color:var(--text);font:inherit}
+    button{border:1px solid #2879a0;background:#0d4563;color:white;padding:11px 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+    .muted{color:var(--muted)}.hidden{display:none!important}
+    .notice{padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-top:14px;color:var(--muted);white-space:pre-wrap}
+    .notice.error{border-color:#9f3b50;color:#fecdd3}.notice.success{border-color:#23785d;color:#a7f3d0}
+    .exam-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .timer{font:700 1.2rem ui-monospace,monospace;color:var(--accent);background:#09263a;padding:8px 12px;border-radius:10px}
+    .question{padding:16px;border:1px solid var(--line);border-radius:12px;margin:12px 0;background:#0b1524}
+    .question-title{font-weight:700;margin-bottom:10px;white-space:pre-wrap}
+    .option{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px;margin:4px 0;background:#111f32;cursor:pointer}
+    .option input{margin-top:4px;accent-color:var(--accent)}
+    iframe{width:100%;height:520px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:14px 0}
+    .footer-note{font-size:.82rem;color:var(--muted);margin-top:14px}
+    @media(max-width:600px){.panel{padding:16px}header{padding:14px}.row{display:block}.row button{width:100%;margin-top:10px}iframe{height:380px}}
+  </style>
+</head>
+<body>
+  <header><div class="brand">EXAMGUARD <span>PRO</span></div><span class="muted">Secure student portal</span></header>
+  <main>
+    <section id="accessPanel" class="panel">
+      <h1>Enter your exam access code</h1>
+      <p>Your school administrator provides a one-time code. Each code can start one exam attempt and expires automatically.</p>
+      <form id="accessForm">
+        <label for="accessCode">One-time access code</label>
+        <input id="accessCode" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="64-character code" required>
+        <div class="row" style="margin-top:14px"><button id="startBtn" type="submit">Start secure exam</button></div>
+      </form>
+      <div id="accessMessage" class="notice hidden" role="status"></div>
+    </section>
+
+    <section id="examPanel" class="panel hidden">
+      <div class="exam-top">
+        <div><div class="muted" id="studentLabel"></div><h1 id="examTitle">Exam</h1></div>
+        <div class="timer" id="timer">--:--</div>
+      </div>
+      <p id="examInstructions">Your answers are submitted to the server for scoring. The answer key is not sent to this browser.</p>
+      <div id="pdfArea"></div>
+      <div id="questionsArea"></div>
+      <div class="row" style="margin-top:18px"><button id="submitBtn" type="button">Submit exam</button></div>
+      <div id="submitMessage" class="notice hidden" role="status"></div>
+      <p class="footer-note">This secure delivery page does not yet include the full camera/CCTV proctoring workflow. Do not treat this page as a production replacement for the existing proctoring portal until that integration is completed and tested.</p>
+    </section>
+
+    <section id="resultPanel" class="panel hidden">
+      <h1>Exam submitted</h1>
+      <p id="resultText"></p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase-client.js"></script>
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const client = window.EGP_Supabase?.getClient?.();
+    const TOKEN_KEY = "egp_secure_exam_attempt";
+    let session = null;
+    let answers = [];
+    let timerId = null;
+    let submitting = false;
+
+    function showMessage(id, message, type = "") {
+      const el = $(id);
+      el.textContent = message;
+      el.className = "notice" + (type ? " " + type : "");
+    }
+
+    function hideMessage(id) {
+      $(id).className = "notice hidden";
+    }
+
+    async function invoke(action, extra = {}) {
+      if (!client) throw new Error("The exam service could not initialize. Refresh and try again.");
+      const { data, error } = await client.functions.invoke("student-exam", {
+        body: { action, ...extra }
+      });
+      if (error) {
+        let detail = data?.error || error.message || "Request failed.";
+        if (error.context && typeof error.context.json === "function") {
+          try {
+            const payload = await error.context.json();
+            if (payload?.error) detail = payload.error;
+          } catch (_) {}
+        }
+        throw new Error(detail);
+      }
+      if (data?.error) throw new Error(data.error);
+      return data;
+    }
+
+    function safeText(value) {
+      return typeof value === "string" ? value : "";
+    }
+
+    function savedAnswersKey(attemptId) {
+      return "egp_secure_answers_" + attemptId;
+    }
+
+    function loadSavedAnswers(attemptId, count) {
+      try {
+        const parsed = JSON.parse(sessionStorage.getItem(savedAnswersKey(attemptId)) || "[]");
+        if (Array.isArray(parsed) && parsed.length === count) return parsed;
+      } catch (_) {}
+      return Array(count).fill(null);
+    }
+
+    function saveAnswers() {
+      if (!session) return;
+      try { sessionStorage.setItem(savedAnswersKey(session.attempt_id), JSON.stringify(answers)); } catch (_) {}
+    }
+
+    function createOption(questionIndex, optionIndex, label) {
+      const wrapper = document.createElement("label");
+      wrapper.className = "option";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "question_" + questionIndex;
+      radio.value = String(optionIndex);
+      radio.checked = answers[questionIndex] === optionIndex;
+      radio.addEventListener("change", () => {
+        answers[questionIndex] = optionIndex;
+        saveAnswers();
+      });
+      const text = document.createElement("span");
+      text.textContent = label;
+      wrapper.append(radio, text);
+      return wrapper;
+    }
+
+    function renderExam() {
+      const exam = session.exam;
+      $("studentLabel").textContent = "Candidate: " + safeText(session.student_label);
+      $("examTitle").textContent = safeText(exam.title) || "Exam";
+      $("accessPanel").classList.add("hidden");
+      $("examPanel").classList.remove("hidden");
+      $("questionsArea").replaceChildren();
+      $("pdfArea").replaceChildren();
+
+      const questions = Array.isArray(exam.questions) ? exam.questions : [];
+      const count = Number(exam.question_count) || questions.length;
+      answers = loadSavedAnswers(session.attempt_id, count);
+
+      if (exam.type === "pdf") {
+        if (typeof exam.pdf_data_url !== "string") throw new Error("The exam PDF is unavailable. Contact your school administrator.");
+        const frame = document.createElement("iframe");
+        frame.title = "Exam paper";
+        frame.src = exam.pdf_data_url + "#toolbar=0&navpanes=0";
+        $("pdfArea").append(frame);
+        for (let index = 0; index < count; index++) {
+          const type = String(questions[index]?.type || "mcq").toLowerCase();
+          const choices = type === "tf" ? ["True", "False"] : ["A", "B", "C", "D"];
+          const card = document.createElement("div");
+          card.className = "question";
+          const title = document.createElement("div");
+          title.className = "question-title";
+          title.textContent = "Question " + (index + 1) + (type === "tf" ? " (True / False)" : "");
+          card.append(title);
+          choices.forEach((choice, optionIndex) => card.append(createOption(index, optionIndex, choice)));
+          $("questionsArea").append(card);
+        }
+      } else {
+        if (questions.length !== count) throw new Error("The exam question list is incomplete. Contact your school administrator.");
+        questions.forEach((question, index) => {
+          const card = document.createElement("div");
+          card.className = "question";
+          const title = document.createElement("div");
+          title.className = "question-title";
+          title.textContent = (index + 1) + ". " + safeText(question.prompt || question.question || question.q || question.text);
+          card.append(title);
+          const options = Array.isArray(question.options) ? question.options : [];
+          if (!options.length) throw new Error("A question has no answer options. Contact your school administrator.");
+          options.slice(0, 4).forEach((option, optionIndex) => {
+            card.append(createOption(index, optionIndex, safeText(option)));
+          });
+          $("questionsArea").append(card);
+        });
+      }
+
+      $("submitBtn").disabled = false;
+      tickTimer();
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(tickTimer, 1000);
+    }
+
+    function tickTimer() {
+      if (!session) return;
+      const remaining = Math.max(0, Date.parse(session.expires_at) - Date.now());
+      const seconds = Math.floor(remaining / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      $("timer").textContent = String(minutes).padStart(2, "0") + ":" + String(rest).padStart(2, "0");
+      if (remaining <= 0 && !submitting) submitExam(true);
+    }
+
+    async function startWithCode(code) {
+      $("startBtn").disabled = true;
+      hideMessage("accessMessage");
+      try {
+        const result = await invoke("start_attempt", { access_code: code });
+        session = result;
+        sessionStorage.setItem(TOKEN_KEY, result.attempt_token);
+        renderExam();
+      } catch (error) {
+        showMessage("accessMessage", error.message, "error");
+      } finally {
+        $("startBtn").disabled = false;
+      }
+    }
+
+    async function resumeExisting(token) {
+      try {
+        const result = await invoke("resume_attempt", { attempt_token: token });
+        session = { ...result, attempt_token: token };
+        renderExam();
+      } catch (error) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        showMessage("accessMessage", error.message + " Enter a new code if your school issues one.", "error");
+      }
+    }
+
+    async function submitExam(autoSubmitted = false) {
+      if (!session || submitting) return;
+      submitting = true;
+      $("submitBtn").disabled = true;
+      if (timerId) clearInterval(timerId);
+      try {
+        const result = await invoke("submit_attempt", {
+          attempt_token: session.attempt_token,
+          answers
+        });
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(savedAnswersKey(session.attempt_id));
+        $("examPanel").classList.add("hidden");
+        $("resultPanel").classList.remove("hidden");
+        $("resultText").textContent =
+          "Candidate: " + session.student_label + " · Score: " +
+          result.score + " / " + result.total_questions +
+          (autoSubmitted ? " · Submitted when the timer expired." : " · Your answers were scored by the exam server.");
+      } catch (error) {
+        submitting = false;
+        $("submitBtn").disabled = false;
+        showMessage("submitMessage", error.message, "error");
+        if (Date.parse(session.expires_at) > Date.now()) timerId = setInterval(tickTimer, 1000);
+      }
+    }
+
+    $("accessForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const code = $("accessCode").value.trim().toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(code)) {
+        return showMessage("accessMessage", "The access code must contain 64 hexadecimal characters.", "error");
+      }
+      startWithCode(code);
+    });
+    $("submitBtn").addEventListener("click", () => submitExam(false));
+
+    if (sessionStorage.getItem(TOKEN_KEY)) {
+      $("accessPanel").classList.add("hidden");
+      showMessage("accessMessage", "Recovering your active exam session…");
+      $("accessPanel").classList.remove("hidden");
+      resumeExisting(sessionStorage.getItem(TOKEN_KEY));
+    }
+  })();
+  </script>
+</body>
+</html>
