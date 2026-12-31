@@ -142,6 +142,7 @@ as $
 declare
   v_attempt public.exam_attempts%rowtype;
   v_school_status text;
+  v_exam_status text;
 begin
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}
 create or replace function public.submit_exam_attempt(
@@ -156,6 +157,10 @@ declare
   v_attempt public.exam_attempts%rowtype;
   v_key jsonb;
   v_school_status text;
+  v_questions jsonb;
+  v_exam_type text;
+  v_question jsonb;
+  v_option_count integer;
   v_total integer;
   v_score integer := 0;
   v_i integer;
@@ -177,7 +182,8 @@ begin
     raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_FOUND';
   end if;
 
-  select e.answer_key into v_key
+  select e.answer_key, e.questions_json, e.exam_type
+  into v_key, v_questions, v_exam_type
   from public.school_exams e
   where e.id = v_attempt.exam_id;
 
@@ -206,16 +212,43 @@ begin
     raise exception using errcode = '22023', message = 'ANSWER_COUNT_MISMATCH';
   end if;
 
+  if v_exam_type <> 'pdf' then
+    if jsonb_typeof(v_questions) is distinct from 'array' then
+      raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+    end if;
+    if jsonb_array_length(v_questions) <> v_total then
+      raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+    end if;
+  end if;
+
   for v_i in 0..v_total - 1 loop
     v_correct := v_key -> v_i;
     v_answer := p_answers -> v_i;
+
+    if v_exam_type = 'pdf' then
+      v_question := v_questions -> 'items' -> v_i;
+      if lower(coalesce(v_question ->> 'type', 'mcq')) = 'tf' then
+        v_option_count := 2;
+      else
+        v_option_count := 4;
+      end if;
+    else
+      v_question := v_questions -> v_i;
+      if jsonb_typeof(v_question -> 'options') is distinct from 'array' then
+        raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+      end if;
+      v_option_count := jsonb_array_length(v_question -> 'options');
+      if v_option_count < 2 or v_option_count > 4 then
+        raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+      end if;
+    end if;
 
     if jsonb_typeof(v_correct) <> 'number' then
       raise exception using errcode = 'P0001', message = 'EXAM_ANSWER_KEY_INVALID';
     end if;
 
     v_correct_number := (v_correct #>> '{}')::numeric;
-    if trunc(v_correct_number) <> v_correct_number or v_correct_number < 0 or v_correct_number > 3 then
+    if trunc(v_correct_number) <> v_correct_number or v_correct_number < 0 or v_correct_number >= v_option_count then
       raise exception using errcode = 'P0001', message = 'EXAM_ANSWER_KEY_INVALID';
     end if;
 
@@ -224,7 +257,7 @@ begin
         raise exception using errcode = '22023', message = 'ANSWER_VALUE_INVALID';
       end if;
       v_answer_number := (v_answer #>> '{}')::numeric;
-      if trunc(v_answer_number) <> v_answer_number or v_answer_number < 0 or v_answer_number > 3 then
+      if trunc(v_answer_number) <> v_answer_number or v_answer_number < 0 or v_answer_number >= v_option_count then
         raise exception using errcode = '22023', message = 'ANSWER_VALUE_INVALID';
       end if;
       if v_answer_number = v_correct_number then
@@ -363,8 +396,15 @@ grant execute on function public.submit_exam_attempt(text, jsonb) to service_rol
   from public.schools s
   where s.id = v_attempt.school_uuid;
 
+  select e.status into v_exam_status
+  from public.school_exams e
+  where e.id = v_attempt.exam_id;
+
   if v_school_status is distinct from 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
+  end if;
+  if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' then
+    raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
   end if;
 
   return jsonb_build_object(
