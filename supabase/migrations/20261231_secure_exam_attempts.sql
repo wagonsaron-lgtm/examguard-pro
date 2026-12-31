@@ -353,3 +353,137 @@ revoke all on function public.submit_exam_attempt(text, jsonb) from public, anon
 grant execute on function public.start_exam_attempt(text, text) to service_role;
 grant execute on function public.resume_exam_attempt(text) to service_role;
 grant execute on function public.submit_exam_attempt(text, jsonb) to service_role;
+
+
+-- Private, attempt-bound integrity events. Student browsers never write this table directly.
+create table if not exists public.exam_attempt_events (
+  id uuid primary key default gen_random_uuid(),
+  attempt_id uuid not null references public.exam_attempts(id) on delete cascade,
+  school_uuid uuid not null references public.schools(id) on delete cascade,
+  exam_id uuid not null references public.school_exams(id) on delete cascade,
+  event_type text not null check (event_type in (
+    'TAB_SWITCH', 'WINDOW_BLUR', 'FULLSCREEN_EXIT', 'COPY_PASTE',
+    'PROCTORING_STARTED', 'PROCTORING_STOPPED', 'HEARTBEAT'
+  )),
+  severity text not null check (severity in ('info', 'low', 'medium')),
+  risk_points integer not null check (risk_points between 0 and 10),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists exam_attempt_events_school_created_idx
+  on public.exam_attempt_events (school_uuid, created_at desc);
+create index if not exists exam_attempt_events_attempt_created_idx
+  on public.exam_attempt_events (attempt_id, created_at desc);
+
+alter table public.exam_attempt_events enable row level security;
+revoke all on public.exam_attempt_events from public, anon, authenticated;
+grant all on public.exam_attempt_events to service_role;
+
+-- The attempt token is hashed server-side. School, exam, and candidate identity are
+-- derived from the locked attempt row, never accepted from the student browser.
+create or replace function public.record_exam_attempt_event(
+  p_token_hash text,
+  p_event_type text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_attempt public.exam_attempts%rowtype;
+  v_school_status text;
+  v_exam_status text;
+  v_exam_active boolean;
+  v_risk integer;
+  v_severity text;
+  v_cooldown interval;
+  v_event public.exam_attempt_events%rowtype;
+  v_recent boolean;
+begin
+  if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
+    raise exception using errcode = '22023', message = 'INVALID_ATTEMPT_TOKEN';
+  end if;
+
+  if p_event_type not in (
+    'TAB_SWITCH', 'WINDOW_BLUR', 'FULLSCREEN_EXIT', 'COPY_PASTE',
+    'PROCTORING_STARTED', 'PROCTORING_STOPPED', 'HEARTBEAT'
+  ) then
+    raise exception using errcode = '22023', message = 'EVENT_TYPE_INVALID';
+  end if;
+
+  select a.* into v_attempt
+  from public.exam_attempts a
+  where a.token_hash = p_token_hash
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_FOUND';
+  end if;
+
+  if v_attempt.submitted_at is not null then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_ALREADY_SUBMITTED';
+  end if;
+  if v_attempt.expires_at < now() - interval '2 minutes' then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_EXPIRED';
+  end if;
+
+  select s.status into v_school_status
+  from public.schools s where s.id = v_attempt.school_uuid;
+  if v_school_status is distinct from 'active' then
+    raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
+  end if;
+
+  select e.status, e.is_active into v_exam_status, v_exam_active
+  from public.school_exams e where e.id = v_attempt.exam_id;
+  if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' or v_exam_active is distinct from true then
+    raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
+  end if;
+
+  v_risk := case p_event_type
+    when 'TAB_SWITCH' then 8
+    when 'WINDOW_BLUR' then 3
+    when 'FULLSCREEN_EXIT' then 10
+    when 'COPY_PASTE' then 5
+    else 0
+  end;
+  v_severity := case
+    when v_risk >= 8 then 'medium'
+    when v_risk > 0 then 'low'
+    else 'info'
+  end;
+  v_cooldown := case when p_event_type = 'HEARTBEAT'
+    then interval '30 seconds'
+    else interval '12 seconds'
+  end;
+
+  select exists (
+    select 1 from public.exam_attempt_events e
+    where e.attempt_id = v_attempt.id
+      and e.event_type = p_event_type
+      and e.created_at > now() - v_cooldown
+  ) into v_recent;
+
+  if v_recent then
+    return jsonb_build_object('recorded', false, 'event_type', p_event_type, 'risk_points', 0);
+  end if;
+
+  insert into public.exam_attempt_events (
+    attempt_id, school_uuid, exam_id, event_type, severity, risk_points
+  ) values (
+    v_attempt.id, v_attempt.school_uuid, v_attempt.exam_id,
+    p_event_type, v_severity, v_risk
+  ) returning * into v_event;
+
+  return jsonb_build_object(
+    'recorded', true,
+    'event_id', v_event.id,
+    'event_type', v_event.event_type,
+    'severity', v_event.severity,
+    'risk_points', v_event.risk_points,
+    'created_at', v_event.created_at
+  );
+end;
+$$;
+
+revoke all on function public.record_exam_attempt_event(text, text) from public, anon, authenticated;
+grant execute on function public.record_exam_attempt_event(text, text) to service_role;
