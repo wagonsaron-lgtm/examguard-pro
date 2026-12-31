@@ -152,22 +152,116 @@ declare
   v_answer_number numeric;
   v_correct_number numeric;
 begin
-  if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$'
-     or jsonb_typeof(p_answers) <> 'array' then
+  if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}
     raise exception using errcode = '22023', message = 'INVALID_SUBMISSION';
   end if;
 
-  select a.*, e.answer_key, s.status
-  into v_attempt, v_key, v_school_status
+  select a.* into v_attempt
   from public.exam_attempts a
-  join public.school_exams e on e.id = a.exam_id
-  join public.schools s on s.id = a.school_uuid
   where a.token_hash = p_token_hash
-  for update of a;
+  for update;
 
   if not found then
     raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_FOUND';
   end if;
+
+  select e.answer_key into v_key
+  from public.school_exams e
+  where e.id = v_attempt.exam_id;
+
+  select s.status into v_school_status
+  from public.schools s
+  where s.id = v_attempt.school_uuid;
+
+  if v_school_status <> 'active' then
+    raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
+  end if;
+
+  if v_attempt.submitted_at is not null then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_ALREADY_SUBMITTED';
+  end if;
+
+  if v_attempt.expires_at < now() - interval '2 minutes' then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_EXPIRED';
+  end if;
+
+  if jsonb_typeof(v_key) is distinct from 'array' then
+    raise exception using errcode = 'P0001', message = 'EXAM_ANSWER_KEY_INVALID';
+  end if;
+
+  v_total := jsonb_array_length(v_key);
+  if v_total < 1 or v_total > 500 or jsonb_array_length(p_answers) <> v_total then
+    raise exception using errcode = '22023', message = 'ANSWER_COUNT_MISMATCH';
+  end if;
+
+  for v_i in 0..v_total - 1 loop
+    v_correct := v_key -> v_i;
+    v_answer := p_answers -> v_i;
+
+    if jsonb_typeof(v_correct) <> 'number' then
+      raise exception using errcode = 'P0001', message = 'EXAM_ANSWER_KEY_INVALID';
+    end if;
+
+    v_correct_number := (v_correct #>> '{}')::numeric;
+    if trunc(v_correct_number) <> v_correct_number or v_correct_number < 0 or v_correct_number > 3 then
+      raise exception using errcode = 'P0001', message = 'EXAM_ANSWER_KEY_INVALID';
+    end if;
+
+    if v_answer is not null and v_answer <> 'null'::jsonb then
+      if jsonb_typeof(v_answer) <> 'number' then
+        raise exception using errcode = '22023', message = 'ANSWER_VALUE_INVALID';
+      end if;
+      v_answer_number := (v_answer #>> '{}')::numeric;
+      if trunc(v_answer_number) <> v_answer_number or v_answer_number < 0 or v_answer_number > 3 then
+        raise exception using errcode = '22023', message = 'ANSWER_VALUE_INVALID';
+      end if;
+      if v_answer_number = v_correct_number then
+        v_score := v_score + 1;
+      end if;
+    end if;
+  end loop;
+
+  update public.exam_attempts
+  set answers = p_answers,
+      score = v_score,
+      total_questions = v_total,
+      submitted_at = now()
+  where id = v_attempt.id;
+
+  return jsonb_build_object(
+    'attempt_id', v_attempt.id,
+    'score', v_score,
+    'total_questions', v_total,
+    'submitted_at', now()
+  );
+end;
+$$;
+
+revoke all on function public.start_exam_attempt(text, text) from public, anon, authenticated;
+revoke all on function public.submit_exam_attempt(text, jsonb) from public, anon, authenticated;
+grant execute on function public.start_exam_attempt(text, text) to service_role;
+grant execute on function public.submit_exam_attempt(text, jsonb) to service_role;
+
+     or p_answers is null or jsonb_typeof(p_answers) is distinct from 'array' then
+    raise exception using errcode = '22023', message = 'INVALID_SUBMISSION';
+  end if;
+
+  select a.* into v_attempt
+  from public.exam_attempts a
+  where a.token_hash = p_token_hash
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_FOUND';
+  end if;
+
+  select e.answer_key into v_key
+  from public.school_exams e
+  where e.id = v_attempt.exam_id;
+
+  select s.status into v_school_status
+  from public.schools s
+  where s.id = v_attempt.school_uuid;
 
   if v_school_status <> 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
