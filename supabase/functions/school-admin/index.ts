@@ -156,6 +156,102 @@ Deno.serve(async (req: Request) => {
       return true;
     };
 
+    if (body.action === "create_exam") {
+      const title = typeof body.exam_title === "string" ? body.exam_title.trim() : "";
+      const examType = body.exam_type === "pdf" ? "pdf" : body.exam_type === "text" ? "text" : "";
+      const duration = Number(body.duration_minutes);
+      const questions = body.questions;
+      const answerKey = body.answer_key;
+      const pdfDataUrl = typeof body.pdf_data_url === "string" ? body.pdf_data_url : null;
+
+      if (title.length < 3 || title.length > 180) {
+        return json(400, { error: "Exam title must contain 3–180 characters." });
+      }
+      if (!examType) return json(400, { error: "Exam type must be text or pdf." });
+      if (!Number.isInteger(duration) || duration < 5 || duration > 300) {
+        return json(400, { error: "Exam duration must be between 5 and 300 minutes." });
+      }
+      if (!Array.isArray(questions) || questions.length < 1 || questions.length > 500 ||
+          !Array.isArray(answerKey) || answerKey.length !== questions.length) {
+        return json(400, { error: "Questions and answer key must be arrays with the same 1–500 item count." });
+      }
+
+      if (examType === "text") {
+        for (const question of questions) {
+          if (!question || typeof question !== "object" || Array.isArray(question)) {
+            return json(400, { error: "Each text question must be an object." });
+          }
+          const prompt = question.q ?? question.question ?? question.prompt;
+          const options = question.options;
+          if (typeof prompt !== "string" || prompt.trim().length < 1 || prompt.length > 3000 ||
+              !Array.isArray(options) || options.length < 2 || options.length > 4 ||
+              options.some((option) => typeof option !== "string" || !option.trim() || option.length > 1000)) {
+            return json(400, { error: "Each text question needs a prompt and 2–4 text options." });
+          }
+        }
+      } else {
+        if (!pdfDataUrl || !/^data:application\/pdf;base64,/i.test(pdfDataUrl) || pdfDataUrl.length > 4_000_000) {
+          return json(400, { error: "Upload a PDF smaller than approximately 3 MB." });
+        }
+        if (questions.some((question) =>
+          !question || typeof question !== "object" || Array.isArray(question) ||
+          !["mcq", "tf"].includes(String(question.type || "mcq").toLowerCase())
+        )) {
+          return json(400, { error: "PDF question metadata must use mcq or tf question types." });
+        }
+      }
+
+      for (let index = 0; index < answerKey.length; index++) {
+        const value = answerKey[index];
+        const type = examType === "pdf" ? String(questions[index]?.type || "mcq").toLowerCase() : "mcq";
+        const maxValue = type === "tf" ? 1 : examType === "text" ? questions[index].options.length - 1 : 3;
+        if (!Number.isInteger(value) || value < 0 || value > Math.min(3, maxValue)) {
+          return json(400, { error: "Each correct answer must be a valid zero-based option index." });
+        }
+      }
+
+      const storedQuestions = examType === "pdf"
+        ? { items: questions.map((question) => ({ type: String(question.type || "mcq").toLowerCase() })) }
+        : questions.map((question) => ({
+            q: String(question.q ?? question.question ?? question.prompt).trim(),
+            options: question.options.map((option) => option.trim())
+          }));
+
+      const { data: exam, error } = await admin
+        .from("school_exams")
+        .insert({
+          school_id: school.code,
+          school_uuid: schoolId,
+          exam_title: title,
+          exam_type: examType,
+          duration_minutes: duration,
+          pdf_data_url: examType === "pdf" ? pdfDataUrl : null,
+          questions_json: storedQuestions,
+          answer_key: answerKey,
+          status: "ACTIVE",
+          is_active: true
+        })
+        .select("id,exam_title,exam_type,duration_minutes,status,is_active,created_at")
+        .single();
+
+      if (error || !exam) {
+        console.error("School exam creation failed:", error?.message ?? "No row returned");
+        return json(500, { error: "Could not create this exam." });
+      }
+
+      const auditLogged = await audit("school_exam_created", exam.id, {
+        exam_title: exam.exam_title,
+        exam_type: exam.exam_type,
+        duration_minutes: exam.duration_minutes
+      }, "school_exam");
+
+      return json(201, {
+        exam,
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "The exam was created, but its audit event could not be saved."
+      });
+    }
+
     if (body.action === "list_exams") {
       const { data: exams, error } = await admin
         .from("school_exams")
