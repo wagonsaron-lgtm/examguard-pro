@@ -96,6 +96,33 @@ Deno.serve(async (req: Request) => {
 
       const attemptToken = randomHex();
       const [codeHash, tokenHash] = await Promise.all([sha256(accessCode), sha256(attemptToken)]);
+      const { data: codeRow, error: codeLookupError } = await admin
+        .from("exam_access_codes")
+        .select("id,exam_id")
+        .eq("code_hash", codeHash)
+        .is("redeemed_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+
+      if (codeLookupError || !codeRow) {
+        return json(409, { error: "This code is invalid, expired, already used, or the exam is unavailable." });
+      }
+
+      const { data: preflightExam, error: preflightError } = await admin
+        .from("school_exams")
+        .select("pdf_data_url,exam_type")
+        .eq("id", codeRow.exam_id)
+        .maybeSingle();
+
+      if (preflightError || !preflightExam) {
+        return json(409, { error: "This code is invalid, expired, already used, or the exam is unavailable." });
+      }
+      if (preflightExam.exam_type === "pdf" &&
+          typeof preflightExam.pdf_data_url === "string" &&
+          preflightExam.pdf_data_url.length > 12_000_000) {
+        return json(413, { error: "This exam PDF is too large for secure delivery. Ask the school to upload a smaller file." });
+      }
+
       const { data: started, error: startError } = await admin.rpc("start_exam_attempt", {
         p_code_hash: codeHash,
         p_token_hash: tokenHash
@@ -133,9 +160,6 @@ Deno.serve(async (req: Request) => {
       };
 
       if (exam.exam_type === "pdf" && typeof exam.pdf_data_url === "string") {
-        if (exam.pdf_data_url.length > 12_000_000) {
-          return json(413, { error: "This exam PDF is too large for secure delivery. Ask the school to upload a smaller file." });
-        }
         safeExam.pdf_data_url = exam.pdf_data_url;
       }
 
