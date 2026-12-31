@@ -78,7 +78,11 @@ Deno.serve(async (req: Request) => {
       const { error } = await admin.from("platform_audit_logs").insert({
         actor_id: authData.user.id, action, entity_type: entityType, entity_id: entityId, details
       });
-      if (error) console.error("Audit log insert failed:", error.message);
+      if (error) {
+        console.error("Audit log insert failed:", error.message);
+        return false;
+      }
+      return true;
     };
 
     if (body.action === "overview") {
@@ -228,19 +232,34 @@ Deno.serve(async (req: Request) => {
       });
 
       if (membershipError) {
-        console.error("Owner membership creation failed:", membershipError.message);
-        const { error: rollbackError } = await admin.auth.admin.deleteUser(invitedUserId);
-        if (rollbackError) console.error("Invitation rollback failed:", rollbackError.message);
-        return json(500, { error: "The invitation was created but school access could not be assigned. Please review Auth users before retrying." });
+        console.error("Owner membership creation failed after invitation:", membershipError.message);
+        const auditLogged = await audit("school_owner_invitation_membership_failed", "school", schoolId, {
+          school_name: school.name,
+          invited_email: email,
+          invited_user_id: invitedUserId,
+          error_code: membershipError.code ?? null,
+          role: "owner"
+        });
+        return json(500, {
+          error: "An invitation was sent, but school access could not be assigned. Do not resend yet; an administrator must review the pending account.",
+          invitation_sent: true,
+          audit_logged: auditLogged
+        });
       }
 
-      await audit("school_owner_invited", "school", schoolId, {
+      const auditLogged = await audit("school_owner_invited", "school", schoolId, {
         school_name: school.name,
         invited_email: email,
         role: "owner"
       });
 
-      return json(200, { email, school_name: school.name, user_id: invitedUserId });
+      return json(200, {
+        email,
+        school_name: school.name,
+        user_id: invitedUserId,
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "Owner access was created, but the audit event could not be saved. Review the server logs."
+      });
     }
 
     if (body.action === "list_audit_logs") {
