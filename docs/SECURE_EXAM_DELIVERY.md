@@ -11,15 +11,22 @@
   - Adds service-role-only database functions to atomically redeem a one-time code, resume an active attempt, and score a submission using the private `school_exams.answer_key`.
 - `supabase/functions/student-exam/index.ts`
   - Public Edge Function protected by high-entropy, one-time access codes and attempt bearer tokens.
+  - Adds `record_event`, which validates the attempt token and records only allowlisted browser-integrity signals through a private database RPC.
   - Delivers a strict allowlist of exam fields; the answer key is read only server-side and is never included in the response.
   - Validates submissions and returns only the resulting score and question count.
 - `supabase/functions/school-admin/index.ts`
   - Adds authorized exam creation, exam listing, pause/activate/close, attempt listing, and one-time student-code issuance.
   - Every action runs only after the signed-in caller's owner/admin membership in the selected active school has been verified.
 - `school-admin.html`
-  - Adds a basic school exam manager, one-time access-code issuer, and exam-submission list.
+  - Adds a basic school exam manager, one-time access-code issuer, exam-submission list, and school-scoped integrity-event review.
 - `student-secure.html`
   - Adds a student code-entry and exam-delivery page with server-side scoring and same-tab session recovery.
+- `js/secure-attempt-monitor.js`
+  - Adds opt-in page-lifecycle signal reporting for tab visibility, window focus, fullscreen changes, clipboard events, and session heartbeat. It does not capture camera or microphone media.
+- `docs/LEGACY_PRODUCTION_SECURITY_INVENTORY.md`
+  - Records the exact legacy public RLS policies and grants found during a read-only inspection of the connected project.
+- `docs/SECURE_PROCTORING_ARCHITECTURE.md`
+  - Documents why the legacy CCTV channel must not be reused and defines privacy and authorization gates for a future pilot.
 
 ## Access-code lifecycle
 
@@ -39,6 +46,7 @@ The `student-exam` function accepts POST actions:
 - `start_attempt`: `{ action, access_code }`
 - `resume_attempt`: `{ action, attempt_token }`
 - `submit_attempt`: `{ action, attempt_token, answers }`
+- `record_event`: `{ action, attempt_token, event_type }`
 
 The student endpoint is configured with `verify_jwt = false` because students do not currently have Auth accounts. This is intentional only because every operation requires a high-entropy, one-time code or attempt token, and all database operations use the server-side secret key. Never put a Supabase secret/service-role key in browser code.
 
@@ -53,7 +61,7 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 - Existing public policies on `school_exams`, `exam_violations`, `school_invites`, and `schools` have **not** been changed. The legacy student and teacher pages may still use those paths.
 - Do not route all students to `student-secure.html` or remove the legacy policies until the complete proctoring and violation-event workflow has been migrated and verified.
 - GitHub Actions passes Deno type checks for all three Edge Functions, inline JavaScript syntax checks for both new portal pages, and the migration/RPC tests against an isolated PostgreSQL 16 service. The SQL test covers one-time redemption, attempt resume, invalid answer rejection, server-side scoring, duplicate-submission rejection, and anonymous-access denial.
-- These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. No staging deployment, browser test, cross-school integration test, concurrent redemption test, full end-to-end exam test, or proctoring integration test has run.
+- These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. The latest tests also verify that suspended schools and paused exams reject event recording, and that both `anon` and `authenticated` roles cannot read the private event table or execute its RPC. No staging deployment, browser test, cross-school integration test, concurrent redemption test, full end-to-end exam test, or live-media authorization test has run.
 
 
 ## Attempt-bound integrity monitoring
@@ -76,8 +84,9 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 6. Verify a suspended school cannot start or submit an attempt.
 7. Verify only an authenticated owner/admin can create exams, change status, issue codes, and view submissions.
 8. Verify RLS blocks direct `anon` and `authenticated` access to the new attempt tables.
-9. Integrate and test proctoring/violation reporting through authenticated attempt tokens.
-10. Only then prepare a separate migration to remove the legacy public exam, invite, and violation policies and update the production routes.
+9. Verify browser-integrity event allowlisting, cooldowns, school/exam status gates, and rejection after submission.
+10. Integrate any future camera/live-media feature only after the separate privacy and signaling architecture review is approved.
+11. Only then prepare a separate migration to remove the legacy public exam, invite, and violation policies and update the production routes.
 
 ## Change boundary
 
