@@ -196,6 +196,7 @@
     const school = selectedSchool();
     const select = $("accessExamId");
     if (!school || school.status !== "active") {
+      $("issueExamAccessBtn").disabled = true;
       select.innerHTML = '<option value="">No active school selected</option>';
       $("examRows").innerHTML = '<tr><td colspan="5" class="muted">No active school selected.</td></tr>';
       $("examCount").textContent = "0 listed";
@@ -206,6 +207,7 @@
       const result = await invoke("list_exams");
       const exams = result.exams || [];
       $("examCount").textContent = exams.length + " listed";
+      $("issueExamAccessBtn").disabled = exams.length === 0;
       select.innerHTML = exams.length
         ? '<option value="">Select an exam</option>' + exams.map(exam =>
             '<option value="' + escapeHtml(exam.id) + '">' + escapeHtml(exam.exam_title) +
@@ -353,12 +355,18 @@
 
       await loadExams();
       $("accessExamId").value = result.exam.id;
+      $("issueExamAccessBtn").disabled = false;
       message("appMessage", result.warning || ("Exam created: " + result.exam.exam_title + ". Exam ID: " + result.exam.id), result.warning ? "error" : "success");
     } catch (error) {
       message("appMessage", error.message, "error");
     } finally {
       $("createExamBtn").disabled = selectedSchool()?.status !== "active";
     }
+  });
+
+  $("accessExamId").addEventListener("change", () => {
+    $("issueExamAccessBtn").disabled =
+      !selectedSchool() || selectedSchool().status !== "active" || !$("accessExamId").value;
   });
 
   $("examAccessForm").addEventListener("submit", async (event) => {
