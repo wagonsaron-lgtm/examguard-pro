@@ -53,6 +53,11 @@
         <div class="timer" id="timer">--:--</div>
       </div>
       <p id="examInstructions">Your answers are submitted to the server for scoring. The answer key is not sent to this browser.</p>
+      <section class="question" aria-labelledby="monitorHeading">
+        <h2 id="monitorHeading">Exam session integrity</h2>
+        <p id="monitorStatus" role="status">Browser session monitoring will start when the exam opens.</p>
+        <p class="footer-note">This pilot records limited browser-focus and session events only. It does not activate the camera, microphone, or live CCTV. Those features require a separate, school-authorized privacy and access-control implementation.</p>
+      </section>
       <div id="pdfArea"></div>
       <div id="questionsArea"></div>
       <div class="row" style="margin-top:18px"><button id="submitBtn" type="button">Submit exam</button></div>
@@ -68,6 +73,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./js/supabase-client.js"></script>
+  <script src="./js/secure-attempt-monitor.js"></script>
   <script>
   (() => {
     const $ = (id) => document.getElementById(id);
@@ -77,6 +83,7 @@
     let answers = [];
     let timerId = null;
     let submitting = false;
+    let attemptMonitor = null;
 
     function showMessage(id, message, type = "") {
       const el = $(id);
@@ -196,6 +203,7 @@
       }
 
       $("submitBtn").disabled = false;
+      startAttemptMonitoring();
       tickTimer();
       if (timerId) clearInterval(timerId);
       timerId = setInterval(tickTimer, 1000);
@@ -244,11 +252,25 @@
       }
     }
 
+    function startAttemptMonitoring() {
+      if (!session || attemptMonitor || !window.EGP_SecureAttemptMonitor) return;
+      attemptMonitor = new window.EGP_SecureAttemptMonitor({
+        attemptToken: session.attempt_token,
+        sendEvent: (eventType) => invoke("record_event", {
+          attempt_token: session.attempt_token,
+          event_type: eventType
+        }),
+        onStatus: (status) => { $("monitorStatus").textContent = status; }
+      });
+      attemptMonitor.start();
+    }
+
     async function submitExam(autoSubmitted = false) {
       if (!session || submitting) return;
       submitting = true;
       $("submitBtn").disabled = true;
       if (timerId) clearInterval(timerId);
+      if (attemptMonitor) { await attemptMonitor.stop(); attemptMonitor = null; }
       try {
         const result = await invoke("submit_attempt", {
           attempt_token: session.attempt_token,
