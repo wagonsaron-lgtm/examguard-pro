@@ -78,7 +78,11 @@ Deno.serve(async (req: Request) => {
       const { error } = await admin.from("platform_audit_logs").insert({
         actor_id: authData.user.id, action, entity_type: entityType, entity_id: entityId, details
       });
-      if (error) console.error("Audit log insert failed:", error.message);
+      if (error) {
+        console.error("Audit log insert failed:", error.message);
+        return false;
+      }
+      return true;
     };
 
     if (body.action === "overview") {
@@ -147,6 +151,115 @@ Deno.serve(async (req: Request) => {
         school_name: data.name, school_code: data.code, status
       });
       return json(200, { school: data });
+    }
+
+    if (body.action === "list_school_owners") {
+      const schoolId = body.school_id;
+      if (!isUuid(schoolId)) return json(400, { error: "A valid school ID is required." });
+
+      const { data: school, error: schoolError } = await admin
+        .from("schools").select("id").eq("id", schoolId).maybeSingle();
+      if (schoolError) {
+        console.error("School lookup failed:", schoolError.message);
+        return json(500, { error: "Could not verify the selected school." });
+      }
+      if (!school) return json(404, { error: "School not found." });
+
+      const { data: memberships, error: membershipError } = await admin
+        .from("school_memberships")
+        .select("user_id,role,created_at")
+        .eq("school_id", schoolId)
+        .in("role", ["owner", "admin"])
+        .order("created_at", { ascending: true });
+
+      if (membershipError) {
+        console.error("School administrator lookup failed:", membershipError.message);
+        return json(500, { error: "Could not load school administrators." });
+      }
+
+      const owners = await Promise.all((memberships ?? []).map(async (membership) => {
+        const { data, error } = await admin.auth.admin.getUserById(membership.user_id);
+        if (error) {
+          console.error("Administrator profile lookup failed:", error.message);
+          return { email: "Unavailable", role: membership.role, created_at: membership.created_at };
+        }
+        return {
+          email: data.user?.email ?? "Unavailable",
+          role: membership.role,
+          created_at: membership.created_at
+        };
+      }));
+
+      return json(200, { owners });
+    }
+
+    if (body.action === "invite_school_owner") {
+      const schoolId = body.school_id;
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+      if (!isUuid(schoolId)) return json(400, { error: "A valid school ID is required." });
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json(400, { error: "Enter a valid owner email address." });
+      }
+
+      const { data: school, error: schoolError } = await admin
+        .from("schools").select("id,name,status").eq("id", schoolId).maybeSingle();
+      if (schoolError) {
+        console.error("School lookup failed:", schoolError.message);
+        return json(500, { error: "Could not verify the selected school." });
+      }
+      if (!school) return json(404, { error: "School not found." });
+      if (school.status !== "active") return json(409, { error: "Reactivate this school before inviting an owner." });
+
+      const { data: invitation, error: invitationError } = await admin.auth.admin.inviteUserByEmail(email);
+      if (invitationError || !invitation.user) {
+        const message = invitationError?.message ?? "Invitation could not be created.";
+        console.error("Owner invitation failed:", message);
+        if (/already|registered|exists/i.test(message)) {
+          return json(409, { error: "This email may already have an account. Use the existing account-management process instead." });
+        }
+        if (/rate limit|too many|email.*send/i.test(message)) {
+          return json(429, { error: "The email provider is rate-limiting invitations. Check Auth email delivery settings and try again later." });
+        }
+        return json(502, { error: "Supabase could not send the invitation. Check Auth email delivery settings." });
+      }
+
+      const invitedUserId = invitation.user.id;
+      const { error: membershipError } = await admin.from("school_memberships").insert({
+        school_id: schoolId,
+        user_id: invitedUserId,
+        role: "owner"
+      });
+
+      if (membershipError) {
+        console.error("Owner membership creation failed after invitation:", membershipError.message);
+        const auditLogged = await audit("school_owner_invitation_membership_failed", "school", schoolId, {
+          school_name: school.name,
+          invited_email: email,
+          invited_user_id: invitedUserId,
+          error_code: membershipError.code ?? null,
+          role: "owner"
+        });
+        return json(500, {
+          error: "An invitation was sent, but school access could not be assigned. Do not resend yet; an administrator must review the pending account.",
+          invitation_sent: true,
+          audit_logged: auditLogged
+        });
+      }
+
+      const auditLogged = await audit("school_owner_invited", "school", schoolId, {
+        school_name: school.name,
+        invited_email: email,
+        role: "owner"
+      });
+
+      return json(200, {
+        email,
+        school_name: school.name,
+        user_id: invitedUserId,
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "Owner access was created, but the audit event could not be saved. Review the server logs."
+      });
     }
 
     if (body.action === "list_audit_logs") {
