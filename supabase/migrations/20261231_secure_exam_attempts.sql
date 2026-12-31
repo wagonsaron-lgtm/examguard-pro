@@ -119,8 +119,10 @@ begin
       raise exception using errcode = 'P0001', message = 'EXAM_PDF_INVALID';
     end if;
   else
-    if jsonb_typeof(v_exam.questions_json) is distinct from 'array'
-       or jsonb_array_length(v_exam.questions_json) <> v_total then
+    if jsonb_typeof(v_exam.questions_json) is distinct from 'array' then
+      raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+    end if;
+    if jsonb_array_length(v_exam.questions_json) <> v_total then
       raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
     end if;
   end if;
@@ -275,8 +277,10 @@ begin
   end if;
 
   if v_exam_type <> 'pdf' then
-    if jsonb_typeof(v_questions) is distinct from 'array'
-       or jsonb_array_length(v_questions) <> v_total then
+    if jsonb_typeof(v_questions) is distinct from 'array' then
+      raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
+    end if;
+    if jsonb_array_length(v_questions) <> v_total then
       raise exception using errcode = 'P0001', message = 'EXAM_QUESTIONS_INVALID';
     end if;
   end if;
