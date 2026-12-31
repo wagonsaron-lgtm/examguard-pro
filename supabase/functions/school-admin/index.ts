@@ -156,6 +156,87 @@ Deno.serve(async (req: Request) => {
       return true;
     };
 
+    if (body.action === "list_exams") {
+      const { data: exams, error } = await admin
+        .from("school_exams")
+        .select("id,exam_title,exam_type,duration_minutes,status,is_active,created_at")
+        .eq("school_id", school.code)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        console.error("School exam list failed:", error.message);
+        return json(500, { error: "Could not load this school's exams." });
+      }
+      return json(200, { exams: exams ?? [] });
+    }
+
+    if (body.action === "list_exam_attempts") {
+      const { data: attempts, error } = await admin
+        .from("exam_attempts")
+        .select("id,exam_id,student_label,started_at,expires_at,submitted_at,score,total_questions")
+        .eq("school_uuid", schoolId)
+        .order("started_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        console.error("Exam attempt list failed:", error.message);
+        return json(500, { error: "Could not load exam submissions." });
+      }
+
+      const examIds = [...new Set((attempts ?? []).map((row) => row.exam_id))];
+      const { data: examRows, error: examLookupError } = examIds.length
+        ? await admin.from("school_exams").select("id,exam_title").in("id", examIds)
+        : { data: [], error: null };
+
+      if (examLookupError) {
+        console.error("Exam title lookup failed:", examLookupError.message);
+        return json(500, { error: "Could not load exam titles for submissions." });
+      }
+
+      const titleById = new Map((examRows ?? []).map((row) => [row.id, row.exam_title]));
+      return json(200, {
+        attempts: (attempts ?? []).map((row) => ({
+          ...row,
+          exam_title: titleById.get(row.exam_id) ?? "Exam"
+        }))
+      });
+    }
+
+    if (body.action === "set_exam_status") {
+      const examId = body.exam_id;
+      const status = typeof body.status === "string" ? body.status.toUpperCase() : "";
+      if (!isUuid(examId)) return json(400, { error: "A valid exam ID is required." });
+      if (!["ACTIVE", "PAUSED", "CLOSED"].includes(status)) {
+        return json(400, { error: "Status must be ACTIVE, PAUSED, or CLOSED." });
+      }
+
+      const { data: updatedExam, error } = await admin
+        .from("school_exams")
+        .update({ status, is_active: status === "ACTIVE" })
+        .eq("id", examId)
+        .eq("school_id", school.code)
+        .select("id,exam_title,status,is_active")
+        .maybeSingle();
+
+      if (error) {
+        console.error("Exam status update failed:", error.message);
+        return json(500, { error: "Could not update this exam." });
+      }
+      if (!updatedExam) return json(404, { error: "Exam not found in this school." });
+
+      const auditLogged = await audit("school_exam_status_changed", updatedExam.id, {
+        exam_title: updatedExam.exam_title,
+        status: updatedExam.status
+      }, "school_exam");
+
+      return json(200, {
+        exam: updatedExam,
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "Exam status changed, but its audit event could not be saved."
+      });
+    }
+
     if (body.action === "issue_exam_access") {
       const examId = body.exam_id;
       const studentLabel = typeof body.student_label === "string" ? body.student_label.trim() : "";
