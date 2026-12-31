@@ -58,6 +58,28 @@ begin
     raise exception 'duplicate proctoring event was not rate limited';
   end if;
 
+  update public.schools set status = 'suspended'
+  where id = '22222222-2222-4222-8222-222222222222';
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'WINDOW_BLUR');
+    raise exception 'event was accepted while school was suspended';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%SCHOOL_UNAVAILABLE%' then raise; end if;
+  end;
+  update public.schools set status = 'active'
+  where id = '22222222-2222-4222-8222-222222222222';
+
+  update public.school_exams set status = 'PAUSED', is_active = false
+  where id = '33333333-3333-4333-8333-333333333333';
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'WINDOW_BLUR');
+    raise exception 'event was accepted while exam was paused';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%EXAM_UNAVAILABLE%' then raise; end if;
+  end;
+  update public.school_exams set status = 'ACTIVE', is_active = true
+  where id = '33333333-3333-4333-8333-333333333333';
+
   begin
     perform public.record_exam_attempt_event(repeat('b', 64), 'NOT_ALLOWED');
     raise exception 'unsupported proctoring event type was accepted';
@@ -107,6 +129,25 @@ begin
     end if;
   end;
 end $$;
+reset role;
+
+set role authenticated;
+do $
+begin
+  begin
+    perform 1 from public.exam_attempt_events;
+    raise exception 'authenticated direct proctoring event read was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'TAB_SWITCH');
+    raise exception 'authenticated proctoring event RPC execution was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
 reset role;
 
 set role anon;
