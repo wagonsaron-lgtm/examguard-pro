@@ -57,10 +57,14 @@
         </form>
       </section>
       <section class="panel">
+        <div class="row-end"><h2 style="margin:0">School exams</h2><span id="examCount" class="muted">0 listed</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Exam</th><th>Type</th><th>Duration</th><th>Status</th><th>Action</th></tr></thead><tbody id="examRows"><tr><td colspan="5" class="muted">Select a school to load exams.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
         <h2 style="margin:0">Issue student exam access</h2>
         <p class="muted">Create a one-time code for a student. The code is shown only once and expires automatically.</p>
         <form id="examAccessForm" class="grid">
-          <div><label for="accessExamId">Exam ID</label><input id="accessExamId" type="text" placeholder="Paste the exam UUID" required></div>
+          <div><label for="accessExamId">Select exam</label><select id="accessExamId" required><option value="">Load an exam first</option></select></div>
           <div><label for="accessStudentLabel">Student name or ID</label><input id="accessStudentLabel" type="text" maxlength="120" placeholder="Student 12-A-01" required></div>
           <div><label for="accessExpiry">Code expires in (minutes)</label><input id="accessExpiry" type="number" min="5" max="1440" value="60" required></div>
           <div style="display:flex;align-items:end"><button id="issueExamAccessBtn" class="full" type="submit">Generate one-time code</button></div>
@@ -70,6 +74,10 @@
           <input id="generatedAccessCode" type="text" readonly aria-label="Generated student access code">
           <button type="button" class="secondary" id="copyAccessCodeBtn">Copy code</button>
         </div>
+      </section>
+      <section class="panel">
+        <div class="row-end"><h2 style="margin:0">Exam submissions</h2><span id="attemptCount" class="muted">0 listed</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Candidate</th><th>Exam</th><th>Score</th><th>Status</th><th>Started</th><th>Submitted</th></tr></thead><tbody id="attemptRows"><tr><td colspan="6" class="muted">Select a school to load submissions.</td></tr></tbody></table></div>
       </section>
       <section class="panel">
         <div class="row-end"><h2 style="margin:0">School teachers</h2><span id="teacherCount" class="muted">0 listed</span></div>
@@ -113,6 +121,8 @@
       $("schoolSelect").value = previousSchoolId;
     }
     await loadTeachers();
+    await loadExams();
+    await loadExamAttempts();
   }
 
   async function invoke(action, extra = {}) {
@@ -158,6 +168,86 @@
     } catch (error) {
       message("appMessage", error.message, "error");
       return false;
+    }
+  }
+
+  async function loadExams() {
+    const school = selectedSchool();
+    const select = $("accessExamId");
+    if (!school || school.status !== "active") {
+      select.innerHTML = '<option value="">No active school selected</option>';
+      $("examRows").innerHTML = '<tr><td colspan="5" class="muted">No active school selected.</td></tr>';
+      $("examCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exams");
+      const exams = result.exams || [];
+      $("examCount").textContent = exams.length + " listed";
+      select.innerHTML = exams.length
+        ? '<option value="">Select an exam</option>' + exams.map(exam =>
+            '<option value="' + escapeHtml(exam.id) + '">' + escapeHtml(exam.exam_title) +
+            ' (' + escapeHtml(exam.status) + ')</option>'
+          ).join("")
+        : '<option value="">No exams found</option>';
+
+      $("examRows").innerHTML = exams.length ? exams.map(exam => {
+        const nextStatus = exam.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
+        const actionLabel = nextStatus === "PAUSED" ? "Pause" : "Activate";
+        return '<tr><td>' + escapeHtml(exam.exam_title) + '</td><td>' + escapeHtml(exam.exam_type) +
+          '</td><td>' + escapeHtml(exam.duration_minutes) + ' min</td><td>' + escapeHtml(exam.status) +
+          '</td><td><button type="button" class="secondary exam-status-btn" data-exam-id="' +
+          escapeHtml(exam.id) + '" data-next-status="' + nextStatus + '">' + actionLabel + '</button></td></tr>';
+      }).join("") : '<tr><td colspan="5" class="muted">No exams have been created yet.</td></tr>';
+
+      document.querySelectorAll(".exam-status-btn").forEach(button => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            const updated = await invoke("set_exam_status", {
+              exam_id: button.dataset.examId,
+              status: button.dataset.nextStatus
+            });
+            await loadExams();
+            message("appMessage", updated.warning || ("Exam status changed to " + updated.exam.status + "."), updated.warning ? "error" : "success");
+          } catch (error) {
+            message("appMessage", error.message, "error");
+            button.disabled = false;
+          }
+        });
+      });
+    } catch (error) {
+      message("appMessage", error.message, "error");
+    }
+  }
+
+  async function loadExamAttempts() {
+    const school = selectedSchool();
+    if (!school || school.status !== "active") {
+      $("attemptRows").innerHTML = '<tr><td colspan="6" class="muted">No active school selected.</td></tr>';
+      $("attemptCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exam_attempts");
+      const attempts = result.attempts || [];
+      $("attemptCount").textContent = attempts.length + " listed";
+      $("attemptRows").innerHTML = attempts.length ? attempts.map(attempt => {
+        const score = attempt.score === null || attempt.score === undefined
+          ? "—"
+          : escapeHtml(attempt.score) + " / " + escapeHtml(attempt.total_questions);
+        const status = attempt.submitted_at ? "Submitted" : "In progress";
+        const started = attempt.started_at ? new Date(attempt.started_at).toLocaleString() : "—";
+        const submitted = attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleString() : "—";
+        return '<tr><td>' + escapeHtml(attempt.student_label) + '</td><td>' + escapeHtml(attempt.exam_title) +
+          '</td><td>' + score + '</td><td>' + status + '</td><td>' + escapeHtml(started) +
+          '</td><td>' + escapeHtml(submitted) + '</td></tr>';
+      }).join("") : '<tr><td colspan="6" class="muted">No exam attempts yet.</td></tr>';
+    } catch (error) {
+      $("attemptRows").innerHTML = '<tr><td colspan="6" class="muted">Could not load exam submissions.</td></tr>';
+      message("appMessage", error.message, "error");
     }
   }
 
@@ -235,7 +325,11 @@
     }
   });
 
-  $("schoolSelect").addEventListener("change", loadTeachers);
+  $("schoolSelect").addEventListener("change", async () => {
+    await loadTeachers();
+    await loadExams();
+    await loadExamAttempts();
+  });
   $("refreshBtn").addEventListener("click", async () => {
     try { await loadSchools(); message("appMessage", "School data refreshed.", "success"); }
     catch (error) { message("appMessage", error.message, "error"); }
