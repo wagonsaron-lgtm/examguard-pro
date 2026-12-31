@@ -76,17 +76,26 @@
   const selectedSchool = () => schools.find(s => s.id === $("schoolSelect").value);
 
   async function loadSchools() {
-    const { data: memberships, error } = await client.from("school_memberships")
-      .select("school_id,role").eq("user_id", currentUser.id).in("role", ["owner","admin"]);
-    if (error) throw error;
-    const ids = [...new Set((memberships || []).map(m => m.school_id))];
-    if (!ids.length) { schools = []; $("schoolSelect").innerHTML = '<option value="">No managed schools found</option>'; return; }
-    const { data, error: schoolError } = await client.from("schools")
-      .select("id,name,status").in("id", ids).order("name");
-    if (schoolError) throw schoolError;
-    schools = data || [];
-    $("schoolSelect").innerHTML = schools.map(s => '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) + (s.status === "suspended" ? " — suspended" : "") + '</option>').join("");
-    if (schools.length) await loadTeachers();
+    const previousSchoolId = $("schoolSelect").value;
+    const result = await invoke("list_managed_schools");
+    schools = result.schools || [];
+
+    if (!schools.length) {
+      $("schoolSelect").innerHTML = '<option value="">No managed schools found</option>';
+      $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No schools are assigned to your account.</td></tr>';
+      $("teacherCount").textContent = "0 listed";
+      return;
+    }
+
+    $("schoolSelect").innerHTML = schools.map(s =>
+      '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) +
+      (s.status === "suspended" ? " — suspended" : "") + '</option>'
+    ).join("");
+
+    if (schools.some(s => s.id === previousSchoolId)) {
+      $("schoolSelect").value = previousSchoolId;
+    }
+    await loadTeachers();
   }
 
   async function invoke(action, extra = {}) {
