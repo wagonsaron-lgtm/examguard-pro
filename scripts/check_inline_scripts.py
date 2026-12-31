@@ -5,6 +5,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ["school-admin.html", "student-secure.html"]
+EXTERNAL_JS = ["js/secure-attempt-monitor.js"]
 
 class InlineScriptParser(HTMLParser):
     def __init__(self):
@@ -43,3 +44,7 @@ for relative in TARGETS:
             subprocess.run(["node", "--check", temp.name], check=True)
 
     print(f"Inline JavaScript syntax OK: {relative} ({len(parser.scripts)} script(s))")
+
+for relative in EXTERNAL_JS:
+    subprocess.run(["node", "--check", str(ROOT / relative)], check=True)
+    print(f"External JavaScript syntax OK: {relative}")
