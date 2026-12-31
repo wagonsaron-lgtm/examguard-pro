@@ -207,7 +207,7 @@
       const result = await invoke("list_exams");
       const exams = result.exams || [];
       $("examCount").textContent = exams.length + " listed";
-      $("issueExamAccessBtn").disabled = exams.length === 0;
+      $("issueExamAccessBtn").disabled = true;
       select.innerHTML = exams.length
         ? '<option value="">Select an exam</option>' + exams.map(exam =>
             '<option value="' + escapeHtml(exam.id) + '">' + escapeHtml(exam.exam_title) +
