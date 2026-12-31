@@ -57,6 +57,25 @@
         </form>
       </section>
       <section class="panel">
+        <h2 style="margin:0">Create an exam</h2>
+        <p class="muted">Create a text MCQ exam or a PDF with a digital answer sheet. Use zero-based answer indexes: 0 is the first option, 1 the second, and so on.</p>
+        <form id="createExamForm">
+          <div class="grid">
+            <div><label for="newExamTitle">Exam title</label><input id="newExamTitle" type="text" maxlength="180" placeholder="Grade 12 Physics Test" required></div>
+            <div><label for="newExamType">Exam type</label><select id="newExamType"><option value="text">Text questions</option><option value="pdf">PDF + bubble sheet</option></select></div>
+            <div><label for="newExamDuration">Duration (minutes)</label><input id="newExamDuration" type="number" min="5" max="300" value="60" required></div>
+            <div><label for="newExamPdf">PDF file (PDF exams only, max 3 MB)</label><input id="newExamPdf" type="file" accept="application/pdf,.pdf"></div>
+          </div>
+          <label for="newExamQuestions">Questions JSON</label>
+          <textarea id="newExamQuestions" rows="7" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#091321;color:var(--text);font:13px/1.5 ui-monospace,monospace" required>[
+  {"q":"What is the SI unit of force?","options":["Joule","Newton","Watt","Pascal"]}
+]</textarea>
+          <label for="newExamAnswerKey">Answer key JSON</label>
+          <textarea id="newExamAnswerKey" rows="3" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#091321;color:var(--text);font:13px/1.5 ui-monospace,monospace" required>[1]</textarea>
+          <button id="createExamBtn" class="full" type="submit" style="margin-top:12px">Create exam</button>
+        </form>
+      </section>
+      <section class="panel">
         <div class="row-end"><h2 style="margin:0">School exams</h2><span id="examCount" class="muted">0 listed</span></div>
         <div style="overflow-x:auto"><table><thead><tr><th>Exam</th><th>Type</th><th>Duration</th><th>Status</th><th>Action</th></tr></thead><tbody id="examRows"><tr><td colspan="5" class="muted">Select a school to load exams.</td></tr></tbody></table></div>
       </section>
@@ -106,6 +125,7 @@
     if (!schools.length) {
       $("inviteBtn").disabled = true;
       $("issueExamAccessBtn").disabled = true;
+      $("createExamBtn").disabled = true;
       $("schoolSelect").innerHTML = '<option value="">No managed schools found</option>';
       $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No schools are assigned to your account.</td></tr>';
       $("teacherCount").textContent = "0 listed";
@@ -148,6 +168,7 @@
     const school = selectedSchool();
     $("inviteBtn").disabled = !school || school.status !== "active";
     $("issueExamAccessBtn").disabled = !school || school.status !== "active";
+    $("createExamBtn").disabled = !school || school.status !== "active";
     if (!school) {
       $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No school selected.</td></tr>';
       $("teacherCount").textContent = "0 listed"; return;
@@ -287,6 +308,57 @@
       }
     } catch (error) { message("appMessage", error.message, "error"); }
     finally { $("inviteBtn").disabled = selectedSchool()?.status !== "active"; }
+  });
+
+  $("createExamForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedSchool() || selectedSchool().status !== "active") {
+      return message("appMessage", "Select an active school first.", "error");
+    }
+
+    $("createExamBtn").disabled = true;
+    try {
+      let questions;
+      let answerKey;
+      try {
+        questions = JSON.parse($("newExamQuestions").value);
+        answerKey = JSON.parse($("newExamAnswerKey").value);
+      } catch (_) {
+        throw new Error("Questions and answer key must contain valid JSON.");
+      }
+
+      const examType = $("newExamType").value;
+      let pdfDataUrl = null;
+      if (examType === "pdf") {
+        const file = $("newExamPdf").files?.[0];
+        if (!file || file.type !== "application/pdf" || file.size > 3 * 1024 * 1024) {
+          throw new Error("Choose a valid PDF smaller than 3 MB.");
+        }
+        pdfDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read the PDF file."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const result = await invoke("create_exam", {
+        exam_title: $("newExamTitle").value.trim(),
+        exam_type: examType,
+        duration_minutes: Number($("newExamDuration").value),
+        questions,
+        answer_key: answerKey,
+        pdf_data_url: pdfDataUrl
+      });
+
+      await loadExams();
+      $("accessExamId").value = result.exam.id;
+      message("appMessage", result.warning || ("Exam created: " + result.exam.exam_title + ". Exam ID: " + result.exam.id), result.warning ? "error" : "success");
+    } catch (error) {
+      message("appMessage", error.message, "error");
+    } finally {
+      $("createExamBtn").disabled = selectedSchool()?.status !== "active";
+    }
   });
 
   $("examAccessForm").addEventListener("submit", async (event) => {
