@@ -21,7 +21,7 @@ create table if not exists public.exam_attempts (
   id uuid primary key default gen_random_uuid(),
   school_uuid uuid not null references public.schools(id) on delete cascade,
   exam_id uuid not null references public.school_exams(id) on delete cascade,
-  access_code_id uuid not null unique references public.exam_access_codes(id) on delete restrict,
+  access_code_id uuid not null unique references public.exam_access_codes(id) on delete cascade,
   student_label text not null check (char_length(student_label) between 1 and 120),
   token_hash text not null unique,
   started_at timestamptz not null default now(),
