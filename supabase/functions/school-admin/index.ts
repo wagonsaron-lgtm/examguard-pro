@@ -1,0 +1,200 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json"
+};
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+function getKeys(name: string): Record<string, string> {
+  const raw = Deno.env.get(name);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed." });
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const publishableKey = getKeys("SUPABASE_PUBLISHABLE_KEYS").default ||
+      Deno.env.get("SUPABASE_ANON_KEY");
+    const secretKey = getKeys("SUPABASE_SECRET_KEYS").default ||
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!url || !publishableKey || !secretKey) {
+      console.error("Required school admin environment values are unavailable.");
+      return json(500, { error: "School administration service is not configured." });
+    }
+
+    const authHeader = req.headers.get("Authorization") || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!token) return json(401, { error: "Authentication required." });
+
+    const authClient = createClient(url, publishableKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(token);
+    if (authError || !authData.user) return json(401, { error: "Your session is invalid or expired." });
+
+    const admin = createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body.action !== "string") {
+      return json(400, { error: "A valid action is required." });
+    }
+
+    const schoolId = body.school_id;
+    if (!isUuid(schoolId)) return json(400, { error: "A valid school ID is required." });
+
+    const { data: school, error: schoolError } = await admin
+      .from("schools")
+      .select("id,name,status")
+      .eq("id", schoolId)
+      .maybeSingle();
+
+    if (schoolError) {
+      console.error("School lookup failed:", schoolError.message);
+      return json(500, { error: "Could not verify this school." });
+    }
+    if (!school) return json(404, { error: "School not found." });
+    if (school.status !== "active") {
+      return json(403, { error: "This school is suspended. Reactivate it before managing staff." });
+    }
+
+    const { data: membership, error: membershipLookupError } = await admin
+      .from("school_memberships")
+      .select("role")
+      .eq("school_id", schoolId)
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+
+    if (membershipLookupError) {
+      console.error("School administrator membership lookup failed:", membershipLookupError.message);
+      return json(500, { error: "Could not verify your school permissions." });
+    }
+    if (!membership || !["owner", "admin"].includes(membership.role)) {
+      return json(403, { error: "Only this school's owner or administrator can manage teachers." });
+    }
+
+    const audit = async (action: string, entityId: string | null, details: Record<string, unknown>) => {
+      const { error } = await admin.from("platform_audit_logs").insert({
+        actor_id: authData.user.id,
+        action,
+        entity_type: "school_membership",
+        entity_id: entityId,
+        details: { school_id: schoolId, school_name: school.name, ...details }
+      });
+      if (error) console.error("School staff audit insert failed:", error.message);
+    };
+
+    if (body.action === "list_teachers") {
+      const { data: rows, error } = await admin
+        .from("school_memberships")
+        .select("id,user_id,role,created_at")
+        .eq("school_id", schoolId)
+        .in("role", ["teacher", "invigilator"])
+        .order("created_at", { ascending: true })
+        .limit(250);
+
+      if (error) {
+        console.error("Teacher list query failed:", error.message);
+        return json(500, { error: "Could not load this school's teachers." });
+      }
+
+      const teachers = await Promise.all((rows ?? []).map(async (row) => {
+        const { data, error: userError } = await admin.auth.admin.getUserById(row.user_id);
+        if (userError) console.error("Teacher email lookup failed:", userError.message);
+        return {
+          membership_id: row.id,
+          email: data?.user?.email ?? "Unavailable",
+          role: row.role,
+          created_at: row.created_at
+        };
+      }));
+
+      return json(200, { school: { id: school.id, name: school.name }, teachers });
+    }
+
+    if (body.action === "invite_teacher") {
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json(400, { error: "Enter a valid teacher email address." });
+      }
+
+      const { data: invitation, error: invitationError } =
+        await admin.auth.admin.inviteUserByEmail(email);
+
+      if (invitationError || !invitation.user) {
+        const message = invitationError?.message ?? "Invitation could not be created.";
+        console.error("Teacher invitation failed:", message);
+        if (/already|registered|exists/i.test(message)) {
+          return json(409, { error: "This email may already have an account. Existing-user assignment is not enabled yet." });
+        }
+        if (/rate limit|too many|email.*send/i.test(message)) {
+          return json(429, { error: "The email provider is rate-limiting invitations. Check Auth email delivery settings and try again later." });
+        }
+        return json(502, { error: "Supabase could not send the invitation. Check Auth email delivery settings." });
+      }
+
+      const invitedUserId = invitation.user.id;
+      const { data: newMembership, error: insertError } = await admin
+        .from("school_memberships")
+        .insert({ school_id: schoolId, user_id: invitedUserId, role: "teacher" })
+        .select("id,role,created_at")
+        .single();
+
+      if (insertError || !newMembership) {
+        console.error("Teacher membership creation failed after invite:", insertError?.message ?? "No row returned");
+        await audit("teacher_invitation_membership_failed", null, {
+          invited_email: email,
+          invited_user_id: invitedUserId,
+          error_code: insertError?.code ?? null
+        });
+        return json(500, {
+          error: "An invitation was sent, but school access could not be assigned. Do not resend yet; an administrator must review the pending account.",
+          invitation_sent: true
+        });
+      }
+
+      await audit("teacher_invited", newMembership.id, {
+        invited_email: email,
+        role: "teacher"
+      });
+
+      return json(201, {
+        teacher: {
+          membership_id: newMembership.id,
+          email,
+          role: newMembership.role,
+          created_at: newMembership.created_at
+        }
+      });
+    }
+
+    return json(400, { error: "Unsupported school administration action." });
+  } catch (error) {
+    console.error("School administration request failed:", error instanceof Error ? error.message : "Unknown error");
+    return json(500, { error: "Unexpected school administration error." });
+  }
+});
