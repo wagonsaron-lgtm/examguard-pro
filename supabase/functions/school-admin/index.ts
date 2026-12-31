@@ -329,6 +329,47 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (body.action === "list_exam_events") {
+      const { data: events, error } = await admin
+        .from("exam_attempt_events")
+        .select("id,attempt_id,exam_id,event_type,severity,risk_points,created_at")
+        .eq("school_uuid", schoolId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (error) {
+        console.error("Exam proctoring event list failed:", error.message);
+        return json(500, { error: "Could not load this school's proctoring events." });
+      }
+
+      const attemptIds = [...new Set((events ?? []).map((row) => row.attempt_id))];
+      const examIds = [...new Set((events ?? []).map((row) => row.exam_id))];
+      const [attemptResult, examResult] = await Promise.all([
+        attemptIds.length
+          ? admin.from("exam_attempts").select("id,student_label").eq("school_uuid", schoolId).in("id", attemptIds)
+          : Promise.resolve({ data: [], error: null }),
+        examIds.length
+          ? admin.from("school_exams").select("id,exam_title").eq("school_id", school.code).in("id", examIds)
+          : Promise.resolve({ data: [], error: null })
+      ]);
+
+      if (attemptResult.error || examResult.error) {
+        console.error("Proctoring event context lookup failed:",
+          attemptResult.error?.message ?? examResult.error?.message);
+        return json(500, { error: "Could not load candidate details for proctoring events." });
+      }
+
+      const studentByAttempt = new Map((attemptResult.data ?? []).map((row) => [row.id, row.student_label]));
+      const titleByExam = new Map((examResult.data ?? []).map((row) => [row.id, row.exam_title]));
+      return json(200, {
+        events: (events ?? []).map((row) => ({
+          ...row,
+          student_label: studentByAttempt.get(row.attempt_id) ?? "Candidate",
+          exam_title: titleByExam.get(row.exam_id) ?? "Exam"
+        }))
+      });
+    }
+
     if (body.action === "set_exam_status") {
       const examId = body.exam_id;
       const status = typeof body.status === "string" ? body.status.toUpperCase() : "";
