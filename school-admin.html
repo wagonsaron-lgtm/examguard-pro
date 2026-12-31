@@ -99,6 +99,11 @@
         <div style="overflow-x:auto"><table><thead><tr><th>Candidate</th><th>Exam</th><th>Score</th><th>Status</th><th>Started</th><th>Submitted</th></tr></thead><tbody id="attemptRows"><tr><td colspan="6" class="muted">Select a school to load submissions.</td></tr></tbody></table></div>
       </section>
       <section class="panel">
+        <div class="row-end"><h2 style="margin:0">Proctoring events</h2><span id="eventCount" class="muted">0 listed</span></div>
+        <p class="muted">Attempt-bound browser integrity signals. These are review indicators, not automatic proof of misconduct.</p>
+        <div style="overflow-x:auto"><table><thead><tr><th>Event</th><th>Candidate</th><th>Exam</th><th>Severity</th><th>Risk</th><th>Time</th></tr></thead><tbody id="eventRows"><tr><td colspan="6" class="muted">Select a school to load proctoring events.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
         <div class="row-end"><h2 style="margin:0">School teachers</h2><span id="teacherCount" class="muted">0 listed</span></div>
         <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th></tr></thead><tbody id="teacherRows"><tr><td colspan="3" class="muted">Select a school to load teachers.</td></tr></tbody></table></div>
       </section>
@@ -143,6 +148,7 @@
     await loadTeachers();
     await loadExams();
     await loadExamAttempts();
+    await loadExamEvents();
   }
 
   async function invoke(action, extra = {}) {
@@ -271,6 +277,32 @@
       }).join("") : '<tr><td colspan="6" class="muted">No exam attempts yet.</td></tr>';
     } catch (error) {
       $("attemptRows").innerHTML = '<tr><td colspan="6" class="muted">Could not load exam submissions.</td></tr>';
+      message("appMessage", error.message, "error");
+    }
+  }
+
+  async function loadExamEvents() {
+    const school = selectedSchool();
+    if (!school || school.status !== "active") {
+      $("eventRows").innerHTML = '<tr><td colspan="6" class="muted">No active school selected.</td></tr>';
+      $("eventCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exam_events");
+      const events = result.events || [];
+      $("eventCount").textContent = events.length + " listed";
+      $("eventRows").innerHTML = events.length ? events.map(event => {
+        const time = event.created_at ? new Date(event.created_at).toLocaleString() : "—";
+        const severity = String(event.severity || "info").toUpperCase();
+        return '<tr><td>' + escapeHtml(event.event_type) + '</td><td>' +
+          escapeHtml(event.student_label) + '</td><td>' + escapeHtml(event.exam_title) +
+          '</td><td>' + escapeHtml(severity) + '</td><td>' +
+          escapeHtml(event.risk_points) + '</td><td>' + escapeHtml(time) + '</td></tr>';
+      }).join("") : '<tr><td colspan="6" class="muted">No proctoring events recorded.</td></tr>';
+    } catch (error) {
+      $("eventRows").innerHTML = '<tr><td colspan="6" class="muted">Could not load proctoring events.</td></tr>';
       message("appMessage", error.message, "error");
     }
   }
@@ -410,6 +442,7 @@
     await loadTeachers();
     await loadExams();
     await loadExamAttempts();
+    await loadExamEvents();
   });
   $("refreshBtn").addEventListener("click", async () => {
     try { await loadSchools(); message("appMessage", "School data refreshed.", "success"); }
