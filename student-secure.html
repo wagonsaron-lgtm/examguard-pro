@@ -270,7 +270,7 @@
       submitting = true;
       $("submitBtn").disabled = true;
       if (timerId) clearInterval(timerId);
-      if (attemptMonitor) { await attemptMonitor.stop(); attemptMonitor = null; }
+      if (attemptMonitor) { void attemptMonitor.stop(); attemptMonitor = null; }
       try {
         const result = await invoke("submit_attempt", {
           attempt_token: session.attempt_token,
