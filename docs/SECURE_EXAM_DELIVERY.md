@@ -1,0 +1,72 @@
+# Secure Exam Delivery — Implementation Notes
+
+**Branch:** `feature/teacher-management-foundation`  
+**State:** Draft implementation. No Supabase migration or Edge Function has been deployed.
+
+## Components added
+
+- `supabase/migrations/20261231_secure_exam_attempts.sql`
+  - Creates `exam_access_codes` and `exam_attempts`.
+  - Enables RLS and revokes direct access from `anon` and `authenticated`.
+  - Adds service-role-only database functions to atomically redeem a one-time code, resume an active attempt, and score a submission using the private `school_exams.answer_key`.
+- `supabase/functions/student-exam/index.ts`
+  - Public Edge Function protected by high-entropy, one-time access codes and attempt bearer tokens.
+  - Delivers a strict allowlist of exam fields; the answer key is read only server-side and is never included in the response.
+  - Validates submissions and returns only the resulting score and question count.
+- `supabase/functions/school-admin/index.ts`
+  - Adds authorized exam creation, exam listing, pause/activate/close, attempt listing, and one-time student-code issuance.
+  - Every action runs only after the signed-in caller's owner/admin membership in the selected active school has been verified.
+- `school-admin.html`
+  - Adds a basic school exam manager, one-time access-code issuer, and exam-submission list.
+- `student-secure.html`
+  - Adds a student code-entry and exam-delivery page with server-side scoring and same-tab session recovery.
+
+## Access-code lifecycle
+
+1. A signed-in school owner/admin creates an exam through `school-admin.html`.
+2. The administrator issues a one-time code for a student label and expiry.
+3. Only a SHA-256 hash of the code is stored. The raw code is returned once to the administrator.
+4. The student enters the code on `student-secure.html`.
+5. The Edge Function hashes the code and calls the atomic `start_exam_attempt` database function. A code can create only one attempt.
+6. The server returns a random 256-bit attempt token and sanitized exam content. The token is stored in the browser tab's `sessionStorage`.
+7. The student submits zero-based answer indexes. The server scores them against `answer_key` and records the result. Duplicate or expired submissions are rejected.
+8. The school admin can view attempts and scores in the staff console.
+
+## API contract
+
+The `student-exam` function accepts POST actions:
+
+- `start_attempt`: `{ action, access_code }`
+- `resume_attempt`: `{ action, attempt_token }`
+- `submit_attempt`: `{ action, attempt_token, answers }`
+
+The student endpoint is configured with `verify_jwt = false` because students do not currently have Auth accounts. This is intentional only because every operation requires a high-entropy, one-time code or attempt token, and all database operations use the server-side secret key. Never put a Supabase secret/service-role key in browser code.
+
+The `school-admin` function remains JWT-authenticated and verifies the signed-in user's membership and school status for each request.
+
+## Current limitations and release blockers
+
+- The secure student page is a delivery/scoring pilot; it does **not** yet include the existing camera, audio, CCTV, or violation-monitoring workflow.
+- Student labels are assigned by school staff; this flow does not independently authenticate a student's legal identity.
+- PDF delivery currently uses a base64 data URL and limits the PDF to approximately 3 MB. A private Storage bucket with short-lived signed URLs should replace this before broad use.
+- The new migration has not been applied. The new tables and RPCs do not exist in the connected production database yet.
+- Existing public policies on `school_exams`, `exam_violations`, `school_invites`, and `schools` have **not** been changed. The legacy student and teacher pages may still use those paths.
+- Do not route all students to `student-secure.html` or remove the legacy policies until the complete proctoring and violation-event workflow has been migrated and verified.
+- No Deno type-check, SQL migration test, browser test, or end-to-end exam test has been run.
+
+## Required validation before deployment
+
+1. Apply the migration to a disposable staging project, not production.
+2. Verify one-time code redemption is atomic under concurrent requests.
+3. Verify invalid, expired, reused, and cross-school codes fail.
+4. Verify the student response contains no `answer_key`, even for PDF exams.
+5. Verify malformed answer arrays, out-of-range options, duplicate submissions, and expired attempts fail.
+6. Verify a suspended school cannot start or submit an attempt.
+7. Verify only an authenticated owner/admin can create exams, change status, issue codes, and view submissions.
+8. Verify RLS blocks direct `anon` and `authenticated` access to the new attempt tables.
+9. Integrate and test proctoring/violation reporting through authenticated attempt tokens.
+10. Only then prepare a separate migration to remove the legacy public exam, invite, and violation policies and update the production routes.
+
+## Change boundary
+
+All changes in this branch are GitHub source changes only. No live SQL, Edge Function deployment, production hosting change, or PR merge has been performed.
