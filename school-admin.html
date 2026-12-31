@@ -94,7 +94,13 @@
       body: { action, school_id: $("schoolSelect").value, ...extra }
     });
     if (error) {
-      const detail = data?.error || error.message || "Request failed.";
+      let detail = data?.error || error.message || "Request failed.";
+      if (error.context && typeof error.context.json === "function") {
+        try {
+          const payload = await error.context.json();
+          if (payload?.error) detail = payload.error;
+        } catch (_) {}
+      }
       throw new Error(detail);
     }
     if (data?.error) throw new Error(data.error);
