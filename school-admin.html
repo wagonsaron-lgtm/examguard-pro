@@ -119,6 +119,7 @@
   async function loadTeachers() {
     clearMessage("appMessage");
     const school = selectedSchool();
+    $("inviteBtn").disabled = !school || school.status !== "active";
     if (!school) {
       $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No school selected.</td></tr>';
       $("teacherCount").textContent = "0 listed"; return;
