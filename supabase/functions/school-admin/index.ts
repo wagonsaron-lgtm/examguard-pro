@@ -64,6 +64,45 @@ Deno.serve(async (req: Request) => {
       return json(400, { error: "A valid action is required." });
     }
 
+    // Return only schools this signed-in user manages. This keeps school discovery
+    // server-side instead of depending on browser queries to privileged membership data.
+    if (body.action === "list_managed_schools") {
+      const { data: memberships, error: membershipsError } = await admin
+        .from("school_memberships")
+        .select("school_id,role")
+        .eq("user_id", authData.user.id)
+        .in("role", ["owner", "admin"]);
+
+      if (membershipsError) {
+        console.error("Managed school lookup failed:", membershipsError.message);
+        return json(500, { error: "Could not load your managed schools." });
+      }
+
+      const schoolIds = [...new Set((memberships ?? []).map((row) => row.school_id))];
+      if (!schoolIds.length) return json(200, { schools: [] });
+
+      const { data: managedSchools, error: managedSchoolsError } = await admin
+        .from("schools")
+        .select("id,name,status")
+        .in("id", schoolIds)
+        .order("name", { ascending: true });
+
+      if (managedSchoolsError) {
+        console.error("Managed school details lookup failed:", managedSchoolsError.message);
+        return json(500, { error: "Could not load your school details." });
+      }
+
+      const roleBySchool = new Map((memberships ?? []).map((row) => [row.school_id, row.role]));
+      return json(200, {
+        schools: (managedSchools ?? []).map((row) => ({
+          id: row.id,
+          name: row.name,
+          status: row.status,
+          role: roleBySchool.get(row.id) ?? null
+        }))
+      });
+    }
+
     const schoolId = body.school_id;
     if (!isUuid(schoolId)) return json(400, { error: "A valid school ID is required." });
 
@@ -105,7 +144,11 @@ Deno.serve(async (req: Request) => {
         entity_id: entityId,
         details: { school_id: schoolId, school_name: school.name, ...details }
       });
-      if (error) console.error("School staff audit insert failed:", error.message);
+      if (error) {
+        console.error("School staff audit insert failed:", error.message);
+        return false;
+      }
+      return true;
     };
 
     if (body.action === "list_teachers") {
@@ -166,18 +209,19 @@ Deno.serve(async (req: Request) => {
 
       if (insertError || !newMembership) {
         console.error("Teacher membership creation failed after invite:", insertError?.message ?? "No row returned");
-        await audit("teacher_invitation_membership_failed", null, {
+        const auditLogged = await audit("teacher_invitation_membership_failed", null, {
           invited_email: email,
           invited_user_id: invitedUserId,
           error_code: insertError?.code ?? null
         });
         return json(500, {
           error: "An invitation was sent, but school access could not be assigned. Do not resend yet; an administrator must review the pending account.",
-          invitation_sent: true
+          invitation_sent: true,
+          audit_logged: auditLogged
         });
       }
 
-      await audit("teacher_invited", newMembership.id, {
+      const auditLogged = await audit("teacher_invited", newMembership.id, {
         invited_email: email,
         role: "teacher"
       });
@@ -188,7 +232,9 @@ Deno.serve(async (req: Request) => {
           email,
           role: newMembership.role,
           created_at: newMembership.created_at
-        }
+        },
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "Teacher access was created, but the audit event could not be saved. Review the server logs."
       });
     }
 
