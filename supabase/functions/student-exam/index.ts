@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
       };
 
       if (exam.exam_type === "pdf" && typeof exam.pdf_data_url === "string") {
-        if (!/^data:application\\/pdf;base64,/i.test(exam.pdf_data_url)) {
+        if (!/^data:application\/pdf;base64,/i.test(exam.pdf_data_url)) {
           return json(409, { error: "The exam PDF is not stored in a supported format. Contact the school administrator." });
         }
         safeExam.pdf_data_url = exam.pdf_data_url;
@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
       };
 
       if (exam.exam_type === "pdf" && typeof exam.pdf_data_url === "string") {
-        if (!/^data:application\\/pdf;base64,/i.test(exam.pdf_data_url)) {
+        if (!/^data:application\/pdf;base64,/i.test(exam.pdf_data_url)) {
           return json(409, { error: "The exam PDF is not stored in a supported format. Contact the school administrator." });
         }
         safeExam.pdf_data_url = exam.pdf_data_url;
