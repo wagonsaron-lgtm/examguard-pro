@@ -136,11 +136,16 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Only this school's owner or administrator can manage teachers." });
     }
 
-    const audit = async (action: string, entityId: string | null, details: Record<string, unknown>) => {
+    const audit = async (
+      action: string,
+      entityId: string | null,
+      details: Record<string, unknown>,
+      entityType = "school_membership"
+    ) => {
       const { error } = await admin.from("platform_audit_logs").insert({
         actor_id: authData.user.id,
         action,
-        entity_type: "school_membership",
+        entity_type: entityType,
         entity_id: entityId,
         details: { school_id: schoolId, school_name: school.name, ...details }
       });
@@ -206,7 +211,7 @@ Deno.serve(async (req: Request) => {
         exam_title: exam.exam_title,
         student_label: studentLabel,
         expires_at: accessRow.expires_at
-      });
+      }, "exam_access_code");
 
       return json(201, {
         access_code: accessCode,
