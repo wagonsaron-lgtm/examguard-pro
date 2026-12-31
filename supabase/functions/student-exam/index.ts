@@ -247,6 +247,49 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (body.action === "record_event") {
+      const attemptToken = typeof body.attempt_token === "string"
+        ? body.attempt_token.trim().toLowerCase()
+        : "";
+      const eventType = typeof body.event_type === "string" ? body.event_type.toUpperCase() : "";
+      const allowedEvents = new Set([
+        "TAB_SWITCH", "WINDOW_BLUR", "FULLSCREEN_EXIT", "COPY_PASTE",
+        "PROCTORING_STARTED", "PROCTORING_STOPPED", "HEARTBEAT"
+      ]);
+
+      if (!/^[a-f0-9]{64}$/.test(attemptToken)) {
+        return json(400, { error: "A valid exam session is required." });
+      }
+      if (!allowedEvents.has(eventType)) {
+        return json(400, { error: "This monitoring event is not supported." });
+      }
+
+      const tokenHash = await sha256(attemptToken);
+      const { data, error } = await admin.rpc("record_exam_attempt_event", {
+        p_token_hash: tokenHash,
+        p_event_type: eventType
+      });
+
+      if (error || !data) {
+        const detail = error?.message || "";
+        const conflict = /NOT_FOUND|ALREADY_SUBMITTED|EXPIRED|UNAVAILABLE/i.test(detail);
+        if (!conflict) console.error("Proctor event recording failed:", detail);
+        return json(conflict ? 409 : 500, {
+          error: conflict
+            ? "This exam session is no longer active."
+            : "The monitoring event could not be recorded."
+        });
+      }
+
+      return json(200, {
+        recorded: Boolean(data.recorded),
+        event_type: eventType,
+        severity: data.severity ?? "info",
+        risk_points: Number(data.risk_points) || 0,
+        created_at: data.created_at ?? null
+      });
+    }
+
     if (body.action === "submit_attempt") {
       const attemptToken = typeof body.attempt_token === "string" ? body.attempt_token.trim().toLowerCase() : "";
       const answers = body.answers;
