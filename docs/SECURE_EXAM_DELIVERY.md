@@ -55,6 +55,17 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 - GitHub Actions passes Deno type checks for all three Edge Functions, inline JavaScript syntax checks for both new portal pages, and the migration/RPC tests against an isolated PostgreSQL 16 service. The SQL test covers one-time redemption, attempt resume, invalid answer rejection, server-side scoring, duplicate-submission rejection, and anonymous-access denial.
 - These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. No staging deployment, browser test, cross-school integration test, concurrent redemption test, full end-to-end exam test, or proctoring integration test has run.
 
+
+## Attempt-bound integrity monitoring
+
+- The secure student page sends a small allowlisted set of browser-session signals to the public `student-exam` Edge Function using its 256-bit attempt token.
+- The function hashes the token and calls the service-role-only `record_exam_attempt_event` RPC. School, exam, candidate, severity, and risk points are derived server-side; the browser cannot choose another school or inflate risk values.
+- `exam_attempt_events` has RLS enabled and direct access revoked from `anon` and `authenticated`. The school admin endpoint checks the caller's active owner/admin membership before returning events for that school.
+- Event types include tab changes, window blur, fullscreen exit, clipboard activity, monitoring start/stop, and a low-frequency heartbeat. The database applies per-event cooldowns.
+- These are review signals, not proof of misconduct. The pilot deliberately does not capture or store camera frames, microphone recordings, or live video.
+- The legacy CCTV Realtime channel is not reused: its channel name is based on a public school code and its teacher identity is generated in browser session storage. It needs authenticated teacher membership, private-channel authorization, and a school/attempt-scoped signaling design before it can safely carry student media.
+- The old `exam_violations` public policies and legacy student page remain unchanged. The secure event path is additive and does not yet make the production portal safe.
+
 ## Required validation before deployment
 
 1. Apply the migration to a disposable staging project, not production.
