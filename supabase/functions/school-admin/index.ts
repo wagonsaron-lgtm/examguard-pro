@@ -108,7 +108,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: school, error: schoolError } = await admin
       .from("schools")
-      .select("id,name,status")
+      .select("id,name,code,status")
       .eq("id", schoolId)
       .maybeSingle();
 
@@ -150,6 +150,73 @@ Deno.serve(async (req: Request) => {
       }
       return true;
     };
+
+    if (body.action === "issue_exam_access") {
+      const examId = body.exam_id;
+      const studentLabel = typeof body.student_label === "string" ? body.student_label.trim() : "";
+      const requestedMinutes = Number(body.expires_in_minutes ?? 60);
+      const expiresInMinutes = Number.isFinite(requestedMinutes)
+        ? Math.max(5, Math.min(1440, Math.floor(requestedMinutes)))
+        : 60;
+
+      if (!isUuid(examId)) return json(400, { error: "A valid exam ID is required." });
+      if (studentLabel.length < 1 || studentLabel.length > 120) {
+        return json(400, { error: "Student label must contain 1–120 characters." });
+      }
+
+      const { data: exam, error: examError } = await admin
+        .from("school_exams")
+        .select("id,exam_title,school_id,status,is_active")
+        .eq("id", examId)
+        .eq("school_id", school.code)
+        .maybeSingle();
+
+      if (examError) {
+        console.error("Exam access lookup failed:", examError.message);
+        return json(500, { error: "Could not verify the selected exam." });
+      }
+      if (!exam) return json(404, { error: "Exam not found in this school." });
+      if (!exam.is_active || String(exam.status).toUpperCase() !== "ACTIVE") {
+        return json(409, { error: "Activate the exam before issuing student access." });
+      }
+
+      const accessCode = randomHex();
+      const codeHash = await sha256Hex(accessCode);
+      const expiresAt = new Date(Date.now() + expiresInMinutes * 60_000).toISOString();
+      const { data: accessRow, error: accessError } = await admin
+        .from("exam_access_codes")
+        .insert({
+          school_uuid: schoolId,
+          exam_id: examId,
+          code_hash: codeHash,
+          student_label: studentLabel,
+          created_by: authData.user.id,
+          expires_at: expiresAt
+        })
+        .select("id,expires_at")
+        .single();
+
+      if (accessError || !accessRow) {
+        console.error("Exam access code creation failed:", accessError?.message ?? "No row returned");
+        return json(500, { error: "Could not create student exam access." });
+      }
+
+      const auditLogged = await audit("exam_access_code_issued", accessRow.id, {
+        exam_id: examId,
+        exam_title: exam.exam_title,
+        student_label: studentLabel,
+        expires_at: accessRow.expires_at
+      });
+
+      return json(201, {
+        access_code: accessCode,
+        student_label: studentLabel,
+        exam_id: examId,
+        expires_at: accessRow.expires_at,
+        audit_logged: auditLogged,
+        warning: auditLogged ? null : "The access code was created, but its audit event could not be saved. Review server logs."
+      });
+    }
 
     if (body.action === "list_teachers") {
       const { data: rows, error } = await admin
