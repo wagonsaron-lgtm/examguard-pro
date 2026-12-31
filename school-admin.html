@@ -57,6 +57,21 @@
         </form>
       </section>
       <section class="panel">
+        <h2 style="margin:0">Issue student exam access</h2>
+        <p class="muted">Create a one-time code for a student. The code is shown only once and expires automatically.</p>
+        <form id="examAccessForm" class="grid">
+          <div><label for="accessExamId">Exam ID</label><input id="accessExamId" type="text" placeholder="Paste the exam UUID" required></div>
+          <div><label for="accessStudentLabel">Student name or ID</label><input id="accessStudentLabel" type="text" maxlength="120" placeholder="Student 12-A-01" required></div>
+          <div><label for="accessExpiry">Code expires in (minutes)</label><input id="accessExpiry" type="number" min="5" max="1440" value="60" required></div>
+          <div style="display:flex;align-items:end"><button id="issueExamAccessBtn" class="full" type="submit">Generate one-time code</button></div>
+        </form>
+        <div id="accessCodeResult" class="notice hidden" role="status">
+          <strong>One-time student access code</strong>
+          <input id="generatedAccessCode" type="text" readonly aria-label="Generated student access code">
+          <button type="button" class="secondary" id="copyAccessCodeBtn">Copy code</button>
+        </div>
+      </section>
+      <section class="panel">
         <div class="row-end"><h2 style="margin:0">School teachers</h2><span id="teacherCount" class="muted">0 listed</span></div>
         <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th></tr></thead><tbody id="teacherRows"><tr><td colspan="3" class="muted">Select a school to load teachers.</td></tr></tbody></table></div>
       </section>
@@ -81,6 +96,8 @@
     schools = result.schools || [];
 
     if (!schools.length) {
+      $("inviteBtn").disabled = true;
+      $("issueExamAccessBtn").disabled = true;
       $("schoolSelect").innerHTML = '<option value="">No managed schools found</option>';
       $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No schools are assigned to your account.</td></tr>';
       $("teacherCount").textContent = "0 listed";
@@ -120,6 +137,7 @@
     clearMessage("appMessage");
     const school = selectedSchool();
     $("inviteBtn").disabled = !school || school.status !== "active";
+    $("issueExamAccessBtn").disabled = !school || school.status !== "active";
     if (!school) {
       $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No school selected.</td></tr>';
       $("teacherCount").textContent = "0 listed"; return;
@@ -179,6 +197,42 @@
       }
     } catch (error) { message("appMessage", error.message, "error"); }
     finally { $("inviteBtn").disabled = selectedSchool()?.status !== "active"; }
+  });
+
+  $("examAccessForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedSchool() || selectedSchool().status !== "active") {
+      return message("appMessage", "Select an active school first.", "error");
+    }
+
+    $("issueExamAccessBtn").disabled = true;
+    $("accessCodeResult").className = "notice hidden";
+    try {
+      const result = await invoke("issue_exam_access", {
+        exam_id: $("accessExamId").value.trim(),
+        student_label: $("accessStudentLabel").value.trim(),
+        expires_in_minutes: Number($("accessExpiry").value)
+      });
+      $("generatedAccessCode").value = result.access_code;
+      $("accessCodeResult").className = "notice success";
+      message("appMessage", result.warning || ("One-time code created for " + result.student_label + ". Share it securely before " + new Date(result.expires_at).toLocaleString() + "."), result.warning ? "error" : "success");
+    } catch (error) {
+      message("appMessage", error.message, "error");
+    } finally {
+      $("issueExamAccessBtn").disabled = selectedSchool()?.status !== "active";
+    }
+  });
+
+  $("copyAccessCodeBtn").addEventListener("click", async () => {
+    const code = $("generatedAccessCode").value;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      message("appMessage", "Access code copied. Share it only with the intended student.", "success");
+    } catch (_) {
+      $("generatedAccessCode").select();
+      message("appMessage", "Clipboard access was blocked. Select and copy the code manually.", "error");
+    }
   });
 
   $("schoolSelect").addEventListener("change", loadTeachers);
