@@ -166,6 +166,7 @@ declare
   v_attempt public.exam_attempts%rowtype;
   v_school_status text;
   v_exam_status text;
+  v_exam_active boolean;
 begin
   if p_token_hash is null or p_token_hash !~ '^[a-f0-9]{64}$' then
     raise exception using errcode = '22023', message = 'INVALID_ATTEMPT_TOKEN';
@@ -185,14 +186,14 @@ begin
   from public.schools s
   where s.id = v_attempt.school_uuid;
 
-  select e.status into v_exam_status
+  select e.status, e.is_active into v_exam_status, v_exam_active
   from public.school_exams e
   where e.id = v_attempt.exam_id;
 
   if v_school_status is distinct from 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
   end if;
-  if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' then
+  if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' or v_exam_active is distinct from true then
     raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
   end if;
 
