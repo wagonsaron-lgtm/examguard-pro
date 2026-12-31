@@ -404,7 +404,7 @@ begin
     raise exception using errcode = '22023', message = 'INVALID_ATTEMPT_TOKEN';
   end if;
 
-  if p_event_type not in (
+  if p_event_type is null or p_event_type not in (
     'TAB_SWITCH', 'WINDOW_BLUR', 'FULLSCREEN_EXIT', 'COPY_PASTE',
     'PROCTORING_STARTED', 'PROCTORING_STOPPED', 'HEARTBEAT'
   ) then
