@@ -66,9 +66,6 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "Method not allowed." });
 
-  const contentLength = Number(req.headers.get("content-length") || "0");
-  if (contentLength > 64_000) return json(413, { error: "Request is too large." });
-
   try {
     const url = Deno.env.get("SUPABASE_URL");
     const secretKey = getKeys("SUPABASE_SECRET_KEYS").default ||
@@ -83,7 +80,14 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
-    const body = await req.json().catch(() => null);
+    const rawBody = await req.text();
+    if (rawBody.length > 64_000) return json(413, { error: "Request is too large." });
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = JSON.parse(rawBody);
+    } catch (_) {
+      return json(400, { error: "Request body must be valid JSON." });
+    }
     if (!body || typeof body.action !== "string") {
       return json(400, { error: "A valid action is required." });
     }
