@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   deno-typecheck-and-sql-test:
-    name: Deno type check and SQL migration test
+    name: Deno, browser script, and SQL checks
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -44,6 +44,9 @@ jobs:
           deno check supabase/functions/platform-admin/index.ts
           deno check supabase/functions/school-admin/index.ts
           deno check supabase/functions/student-exam/index.ts
+
+      - name: Check inline portal JavaScript
+        run: python3 scripts/check_inline_scripts.py
 
       - name: Install PostgreSQL client
         run: |
