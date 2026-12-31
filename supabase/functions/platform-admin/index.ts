@@ -194,7 +194,7 @@ Deno.serve(async (req: Request) => {
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
 
       if (!isUuid(schoolId)) return json(400, { error: "A valid school ID is required." });
-      if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json(400, { error: "Enter a valid owner email address." });
       }
 
