@@ -132,7 +132,7 @@ end $$;
 reset role;
 
 set role authenticated;
-do $
+do $$
 begin
   begin
     perform 1 from public.exam_attempt_events;
@@ -147,7 +147,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 reset role;
 
 set role anon;
