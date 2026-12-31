@@ -59,6 +59,13 @@ begin
   end if;
 
   begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'NOT_ALLOWED');
+    raise exception 'unsupported proctoring event type was accepted';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
+  begin
     perform public.submit_exam_attempt(repeat('b', 64), '[9,0]'::jsonb);
     raise exception 'out-of-range answer was accepted';
   exception when sqlstate '22023' then
@@ -72,6 +79,15 @@ begin
   if (submitted ->> 'total_questions')::integer <> 2 then
     raise exception 'server-side question count was incorrect';
   end if;
+
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'WINDOW_BLUR');
+    raise exception 'proctoring event was accepted after submission';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%ATTEMPT_ALREADY_SUBMITTED%' then
+      raise;
+    end if;
+  end;
 
   begin
     perform public.submit_exam_attempt(repeat('b', 64), '[1,1]'::jsonb);
