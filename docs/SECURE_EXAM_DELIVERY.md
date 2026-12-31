@@ -52,7 +52,8 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 - The new migration has not been applied. The new tables and RPCs do not exist in the connected production database yet.
 - Existing public policies on `school_exams`, `exam_violations`, `school_invites`, and `schools` have **not** been changed. The legacy student and teacher pages may still use those paths.
 - Do not route all students to `student-secure.html` or remove the legacy policies until the complete proctoring and violation-event workflow has been migrated and verified.
-- GitHub Actions Deno type-checks for all three Edge Functions pass. The SQL migration has not been executed or tested against PostgreSQL, and no browser or end-to-end exam test has been run.
+- GitHub Actions passes Deno type checks for all three Edge Functions, inline JavaScript syntax checks for both new portal pages, and the migration/RPC tests against an isolated PostgreSQL 16 service. The SQL test covers one-time redemption, attempt resume, invalid answer rejection, server-side scoring, duplicate-submission rejection, and anonymous-access denial.
+- These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. No staging deployment, browser test, cross-school integration test, concurrent redemption test, full end-to-end exam test, or proctoring integration test has run.
 
 ## Required validation before deployment
 
