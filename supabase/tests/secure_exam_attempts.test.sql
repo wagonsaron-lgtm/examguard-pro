@@ -1,0 +1,103 @@
+insert into auth.users(id)
+values ('11111111-1111-4111-8111-111111111111');
+
+insert into public.schools(id, code, status)
+values ('22222222-2222-4222-8222-222222222222', 'test-school', 'active');
+
+insert into public.school_exams(
+  id, school_id, school_uuid, exam_title, exam_type, duration_minutes,
+  questions_json, answer_key, is_active, status
+) values (
+  '33333333-3333-4333-8333-333333333333',
+  'test-school',
+  '22222222-2222-4222-8222-222222222222',
+  'Secure RPC Test',
+  'text',
+  15,
+  '[{"q":"Question one","options":["Wrong","Correct"]},{"q":"Question two","options":["Correct","Wrong"]}]'::jsonb,
+  '[1,0]'::jsonb,
+  true,
+  'ACTIVE'
+);
+
+insert into public.exam_access_codes(
+  school_uuid, exam_id, code_hash, student_label, created_by, expires_at
+) values (
+  '22222222-2222-4222-8222-222222222222',
+  '33333333-3333-4333-8333-333333333333',
+  repeat('a', 64),
+  'Test Candidate',
+  '11111111-1111-4111-8111-111111111111',
+  now() + interval '1 hour'
+);
+
+set role service_role;
+do $$
+declare
+  started jsonb;
+  resumed jsonb;
+  submitted jsonb;
+begin
+  started := public.start_exam_attempt(repeat('a', 64), repeat('b', 64));
+  if started ->> 'student_label' <> 'Test Candidate' then
+    raise exception 'start_exam_attempt returned unexpected candidate';
+  end if;
+
+  resumed := public.resume_exam_attempt(repeat('b', 64));
+  if resumed ->> 'attempt_id' <> started ->> 'attempt_id' then
+    raise exception 'resume_exam_attempt did not return the active attempt';
+  end if;
+
+  begin
+    perform public.submit_exam_attempt(repeat('b', 64), '[9,0]'::jsonb);
+    raise exception 'out-of-range answer was accepted';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
+  submitted := public.submit_exam_attempt(repeat('b', 64), '[1,2]'::jsonb);
+  if (submitted ->> 'score')::integer <> 1 then
+    raise exception 'server-side score was incorrect';
+  end if;
+  if (submitted ->> 'total_questions')::integer <> 2 then
+    raise exception 'server-side question count was incorrect';
+  end if;
+
+  begin
+    perform public.submit_exam_attempt(repeat('b', 64), '[1,2]'::jsonb);
+    raise exception 'duplicate submission was accepted';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%ATTEMPT_ALREADY_SUBMITTED%' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.start_exam_attempt(repeat('a', 64), repeat('c', 64));
+    raise exception 'one-time access code was reused';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%ACCESS_CODE_INVALID_OR_USED%' then
+      raise;
+    end if;
+  end;
+end $$;
+reset role;
+
+set role anon;
+do $$
+begin
+  begin
+    perform 1 from public.exam_attempts;
+    raise exception 'anonymous table read was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.resume_exam_attempt(repeat('b', 64));
+    raise exception 'anonymous RPC execution was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $$;
+reset role;
