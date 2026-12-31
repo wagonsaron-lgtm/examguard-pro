@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: exam, error: examError } = await admin
         .from("school_exams")
-        .select("id,school_id,exam_title,exam_type,duration_minutes,pdf_data_url,questions_json,allow_camera_fallback")
+        .select("id,school_id,exam_title,exam_type,duration_minutes,pdf_data_url,questions_json,answer_key,allow_camera_fallback")
         .eq("id", started.exam_id)
         .maybeSingle();
 
@@ -150,21 +150,91 @@ Deno.serve(async (req: Request) => {
         return json(500, { error: "The exam session was created, but exam content could not be loaded. Contact the school administrator." });
       }
 
+      if (!Array.isArray(exam.answer_key) || exam.answer_key.length < 1 || exam.answer_key.length > 500) {
+        return json(409, { error: "This exam does not have a valid answer sheet. Contact the school administrator." });
+      }
+
+      const safeQuestions = sanitizeQuestions(exam.questions_json);
+      if (exam.exam_type !== "pdf" && safeQuestions.length !== exam.answer_key.length) {
+        return json(409, { error: "The exam question data is incomplete. Contact the school administrator." });
+      }
+
       const safeExam: Record<string, unknown> = {
         id: exam.id,
         title: exam.exam_title,
         type: exam.exam_type,
         duration_minutes: exam.duration_minutes,
-        questions: sanitizeQuestions(exam.questions_json),
+        question_count: exam.answer_key.length,
+        questions: safeQuestions,
         allow_camera_fallback: Boolean(exam.allow_camera_fallback)
       };
 
       if (exam.exam_type === "pdf" && typeof exam.pdf_data_url === "string") {
+        if (!/^data:application\\/pdf;base64,/i.test(exam.pdf_data_url)) {
+          return json(409, { error: "The exam PDF is not stored in a supported format. Contact the school administrator." });
+        }
         safeExam.pdf_data_url = exam.pdf_data_url;
       }
 
       return json(200, {
         attempt_token: attemptToken,
+        attempt_id: started.attempt_id,
+        student_label: started.student_label,
+        started_at: started.started_at,
+        expires_at: started.expires_at,
+        exam: safeExam
+      });
+    }
+
+    if (body.action === "resume_attempt") {
+      const attemptToken = typeof body.attempt_token === "string" ? body.attempt_token.trim().toLowerCase() : "";
+      if (!/^[a-f0-9]{64}$/.test(attemptToken)) {
+        return json(400, { error: "A valid exam session is required." });
+      }
+
+      const tokenHash = await sha256(attemptToken);
+      const { data: started, error: resumeError } = await admin.rpc("resume_exam_attempt", {
+        p_token_hash: tokenHash
+      });
+
+      if (resumeError || !started?.exam_id) {
+        return json(409, { error: "This exam session can no longer be resumed." });
+      }
+
+      const { data: exam, error: examError } = await admin
+        .from("school_exams")
+        .select("id,school_id,exam_title,exam_type,duration_minutes,pdf_data_url,questions_json,answer_key,allow_camera_fallback")
+        .eq("id", started.exam_id)
+        .maybeSingle();
+
+      if (examError || !exam || !Array.isArray(exam.answer_key) ||
+          exam.answer_key.length < 1 || exam.answer_key.length > 500) {
+        return json(409, { error: "The exam content is unavailable. Contact the school administrator." });
+      }
+
+      const safeQuestions = sanitizeQuestions(exam.questions_json);
+      if (exam.exam_type !== "pdf" && safeQuestions.length !== exam.answer_key.length) {
+        return json(409, { error: "The exam question data is incomplete. Contact the school administrator." });
+      }
+
+      const safeExam: Record<string, unknown> = {
+        id: exam.id,
+        title: exam.exam_title,
+        type: exam.exam_type,
+        duration_minutes: exam.duration_minutes,
+        question_count: exam.answer_key.length,
+        questions: safeQuestions,
+        allow_camera_fallback: Boolean(exam.allow_camera_fallback)
+      };
+
+      if (exam.exam_type === "pdf" && typeof exam.pdf_data_url === "string") {
+        if (!/^data:application\\/pdf;base64,/i.test(exam.pdf_data_url)) {
+          return json(409, { error: "The exam PDF is not stored in a supported format. Contact the school administrator." });
+        }
+        safeExam.pdf_data_url = exam.pdf_data_url;
+      }
+
+      return json(200, {
         attempt_id: started.attempt_id,
         student_label: started.student_label,
         started_at: started.started_at,
