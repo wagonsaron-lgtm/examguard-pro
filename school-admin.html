@@ -164,12 +164,12 @@
     try {
       const result = await invoke("invite_teacher", { email: $("teacherEmail").value.trim() });
       $("teacherEmail").value = "";
+      await loadTeachers();
       if (result.warning) {
         message("appMessage", "Invitation sent to " + result.teacher.email + ". " + result.warning, "error");
       } else {
         message("appMessage", "Invitation sent to " + result.teacher.email + ".", "success");
       }
-      await loadTeachers();
     } catch (error) { message("appMessage", error.message, "error"); }
     finally { $("inviteBtn").disabled = false; }
   });
