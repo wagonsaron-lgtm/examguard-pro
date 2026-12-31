@@ -18,7 +18,9 @@
   - Adds authorized exam creation, exam listing, pause/activate/close, attempt listing, and one-time student-code issuance.
   - Every action runs only after the signed-in caller's owner/admin membership in the selected active school has been verified.
 - `school-admin.html`
-  - Adds a basic school exam manager, one-time access-code issuer, exam-submission list, and school-scoped integrity-event review.
+  - Provides owner/admin teacher management, exam creation and status controls, one-time access-code issuance, exam-submission review, and school-scoped integrity-event review.
+- `teacher.html`
+  - Replaces the legacy direct-table teacher portal with authenticated, read-only monitoring. It discovers only assigned staff schools and loads exams, attempts, and integrity events through the authenticated Edge Function.
 - `student-secure.html`
   - Adds a student code-entry and exam-delivery page with server-side scoring and same-tab session recovery.
 - `js/secure-attempt-monitor.js`
@@ -50,7 +52,7 @@ The `student-exam` function accepts POST actions:
 
 The student endpoint is configured with `verify_jwt = false` because students do not currently have Auth accounts. This is intentional only because every operation requires a high-entropy, one-time code or attempt token, and all database operations use the server-side secret key. Never put a Supabase secret/service-role key in browser code.
 
-The `school-admin` function remains JWT-authenticated and verifies the signed-in user's membership and school status for each request.
+The `school-admin` function remains JWT-authenticated and verifies the signed-in user's membership and school status for each request. Owner/admin memberships retain management actions. Teacher/invigilator memberships are limited server-side to `list_exams`, `list_exam_attempts`, and `list_exam_events`; other actions are rejected.
 
 ## Current limitations and release blockers
 
@@ -60,8 +62,8 @@ The `school-admin` function remains JWT-authenticated and verifies the signed-in
 - The new migration has not been applied. The new tables and RPCs do not exist in the connected production database yet.
 - Existing public policies on `school_exams`, `exam_violations`, `school_invites`, and `schools` have **not** been changed. The legacy student and teacher pages may still use those paths.
 - Do not route all students to `student-secure.html` or remove the legacy policies until the complete proctoring and violation-event workflow has been migrated and verified.
-- GitHub Actions passes Deno type checks for all three Edge Functions, inline JavaScript syntax checks for both new portal pages, and the migration/RPC tests against an isolated PostgreSQL 16 service. The SQL test covers one-time redemption, attempt resume, invalid answer rejection, server-side scoring, duplicate-submission rejection, and anonymous-access denial.
-- These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. The latest tests also verify that suspended schools and paused exams reject event recording, and that both `anon` and `authenticated` roles cannot read the private event table or execute its RPC. No staging deployment, browser test, cross-school integration test, concurrent redemption test, full end-to-end exam test, or live-media authorization test has run.
+- GitHub Actions has previously passed Deno type checks for all three Edge Functions and browser JavaScript syntax checks. The latest recorded SQL run failed because its isolated fixture lacked service-role update grants on the schools/exams fixture tables; the test setup was amended to grant those fixture privileges. A successful rerun is still required before deployment. The SQL test covers one-time redemption, attempt resume, invalid answer rejection, server-side scoring, duplicate-submission rejection, and anonymous-access denial.
+- These SQL tests use a minimal Supabase-like schema, not the connected Supabase project. The latest tests also verify that suspended schools and paused exams reject event recording, and that both `anon` and `authenticated` roles cannot read the private event table or execute its RPC. The read-only teacher portal and its role gate still require a passing CI run, browser test, cross-school integration test, concurrent redemption test, and full end-to-end exam test. No live-media authorization test has run.
 
 
 ## Attempt-bound integrity monitoring
