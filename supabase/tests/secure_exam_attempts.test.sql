@@ -48,6 +48,16 @@ begin
     raise exception 'resume_exam_attempt did not return the active attempt';
   end if;
 
+  submitted := public.record_exam_attempt_event(repeat('b', 64), 'TAB_SWITCH');
+  if (submitted ->> 'recorded')::boolean is not true or
+     (submitted ->> 'risk_points')::integer <> 8 then
+    raise exception 'valid proctoring event was not recorded with server risk';
+  end if;
+  resumed := public.record_exam_attempt_event(repeat('b', 64), 'TAB_SWITCH');
+  if (resumed ->> 'recorded')::boolean is not false then
+    raise exception 'duplicate proctoring event was not rate limited';
+  end if;
+
   begin
     perform public.submit_exam_attempt(repeat('b', 64), '[9,0]'::jsonb);
     raise exception 'out-of-range answer was accepted';
@@ -89,6 +99,20 @@ begin
   begin
     perform 1 from public.exam_attempts;
     raise exception 'anonymous table read was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform 1 from public.exam_attempt_events;
+    raise exception 'anonymous proctoring event read was not blocked';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'TAB_SWITCH');
+    raise exception 'anonymous proctoring event RPC execution was not blocked';
   exception when insufficient_privilege then
     null;
   end;
