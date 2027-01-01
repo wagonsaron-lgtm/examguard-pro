@@ -73,6 +73,39 @@ begin
     raise exception 'duplicate proctoring event was not rate limited';
   end if;
 
+  -- Simulate a corrupted cross-tenant exam reference after an attempt exists.
+  -- Every attempt RPC must independently reject the mismatch.
+  update public.school_exams
+  set school_id = 'other-school',
+      school_uuid = '44444444-4444-4444-8444-444444444444'
+  where id = '33333333-3333-4333-8333-333333333333';
+
+  begin
+    perform public.resume_exam_attempt(repeat('b', 64));
+    raise exception 'resume accepted an exam owned by another school';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%EXAM_UNAVAILABLE%' then raise; end if;
+  end;
+
+  begin
+    perform public.submit_exam_attempt(repeat('b', 64), '[1,0]'::jsonb);
+    raise exception 'submit accepted an exam owned by another school';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%EXAM_UNAVAILABLE%' then raise; end if;
+  end;
+
+  begin
+    perform public.record_exam_attempt_event(repeat('b', 64), 'WINDOW_BLUR');
+    raise exception 'event recording accepted an exam owned by another school';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%EXAM_UNAVAILABLE%' then raise; end if;
+  end;
+
+  update public.school_exams
+  set school_id = 'test-school',
+      school_uuid = '22222222-2222-4222-8222-222222222222'
+  where id = '33333333-3333-4333-8333-333333333333';
+
   update public.schools set status = 'suspended'
   where id = '22222222-2222-4222-8222-222222222222';
   begin
