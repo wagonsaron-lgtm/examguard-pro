@@ -1,0 +1,62 @@
+name: Edge Function Type Check
+
+on:
+  pull_request:
+    branches:
+      - feature/superadmin-hardening-phase1
+      - main
+  push:
+    branches:
+      - feature/teacher-management-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  deno-typecheck-and-sql-test:
+    name: Deno, browser script, and SQL checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: examguard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d examguard_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Edge Functions
+        run: |
+          deno check supabase/functions/platform-admin/index.ts
+          deno check supabase/functions/school-admin/index.ts
+          deno check supabase/functions/student-exam/index.ts
+
+      - name: Check inline portal JavaScript
+        run: python3 scripts/check_inline_scripts.py
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Test secure exam migration and RPCs
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d examguard_test -v ON_ERROR_STOP=1 -f supabase/tests/secure_exam_attempts_setup.sql
+          psql -h localhost -U postgres -d examguard_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261231_secure_exam_attempts.sql
+          psql -h localhost -U postgres -d examguard_test -v ON_ERROR_STOP=1 -f supabase/tests/secure_exam_attempts.test.sql

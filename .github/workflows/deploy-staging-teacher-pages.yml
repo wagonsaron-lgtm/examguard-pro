@@ -1,0 +1,41 @@
+name: Deploy staging teacher portal
+
+on:
+  push:
+    branches:
+      - feature/teacher-management-foundation
+    paths:
+      - "teacher-staging/**"
+      - ".github/workflows/deploy-staging-teacher-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: staging-teacher-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload teacher portal only
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: teacher-staging
+
+      - name: Deploy staging teacher portal
+        id: deployment
+        uses: actions/deploy-pages@v4

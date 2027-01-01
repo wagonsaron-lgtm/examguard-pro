@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090f1d">
+  <title>ExamGuard Pro — School Staff</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090f1d;--panel:#111a2c;--line:#26334b;--text:#edf4ff;--muted:#9aabc5;--cyan:#42d6e8;--purple:#6d4aff;--red:#ff7186;--green:#42d6a0;font-family:Inter,system-ui,Segoe UI,sans-serif}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% -10%,#1a315d 0,transparent 40%),var(--bg);color:var(--text)}
+    header{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100% - 1080px)/2));position:sticky;top:0;background:#090f1df2;backdrop-filter:blur(12px)}
+    .brand{font-weight:850;letter-spacing:.3px}.brand span{color:var(--cyan)}header small{color:var(--muted)}
+    main{width:min(100% - 32px,1080px);margin:42px auto 70px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--cyan);text-transform:uppercase}
+    h1{font-size:clamp(28px,4vw,38px);margin:8px 0}.muted{color:var(--muted);line-height:1.6}
+    .panel{background:#111827e8;border:1px solid var(--line);border-radius:17px;padding:24px;margin-top:22px;box-shadow:0 20px 60px #0002}
+    .auth{max-width:470px;margin:35px auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    label{display:block;color:#b9c8df;font-size:13px;margin:15px 0 7px}input,select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:#0b1220;color:var(--text);font:inherit}
+    button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(110deg,#7658f5,#5638dc);color:white;font-weight:750;cursor:pointer}
+    button.secondary{background:#18243a;border:1px solid var(--line)}button:disabled{opacity:.55;cursor:not-allowed}
+    .full{width:100%;margin-top:18px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar select{max-width:420px}
+    .notice{padding:12px 14px;border-radius:10px;background:#101d32;border:1px solid var(--line);color:#c6d5eb;margin-top:15px;font-size:13px;line-height:1.5}
+    .notice.error{border-color:#713548;color:#ffb4c0}.notice.success{border-color:#205b4b;color:#9df0ce}
+    table{width:100%;border-collapse:collapse;margin-top:16px}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+    .pill{display:inline-block;padding:4px 8px;border:1px solid #286b58;border-radius:20px;color:#7de4bb;font-size:11px}
+    .hidden{display:none!important}.row-end{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    @media(max-width:680px){.grid{grid-template-columns:1fr}.panel{padding:18px}header{padding:0 16px}main{margin-top:28px}th,td{padding:10px 6px;font-size:12px}}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase-client.js"></script>
+</head>
+<body>
+  <header><div class="brand">EXAMGUARD <span>PRO</span></div><small>School staff management</small></header>
+  <main>
+    <section id="loginPanel" class="panel auth">
+      <div class="eyebrow">SCHOOL ADMINISTRATION</div><h1>Sign in</h1>
+      <p class="muted">Sign in with the school owner or administrator account you were invited to use.</p>
+      <form id="loginForm">
+        <label for="email">Email address</label><input id="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+        <button class="full" id="loginBtn">Sign in</button>
+      </form>
+      <div id="loginMessage" class="notice hidden" role="status"></div>
+    </section>
+
+    <section id="appPanel" class="hidden">
+      <div class="row-end"><div><div class="eyebrow">SCHOOL WORKSPACE</div><h1>Teacher management</h1><p class="muted">Invite teachers and view staff assigned to your school.</p></div><button class="secondary" id="signOutBtn">Sign out</button></div>
+      <section class="panel">
+        <div class="row-end"><div><h2 style="margin:0 0 6px">Your school</h2><p class="muted" style="margin:0">Only schools where you are an owner or administrator are available.</p></div><button class="secondary" id="refreshBtn">Refresh</button></div>
+        <label for="schoolSelect">Select school</label><select id="schoolSelect"><option value="">Loading your schools…</option></select>
+        <div id="appMessage" class="notice hidden" role="status"></div>
+      </section>
+      <section class="panel">
+        <h2 style="margin:0">Invite a teacher</h2><p class="muted">An invitation email will be sent. The teacher receives access only to the selected school.</p>
+        <form id="inviteForm" class="grid">
+          <div><label for="teacherEmail">Teacher email address</label><input id="teacherEmail" type="email" placeholder="teacher@school.com" required></div>
+          <div style="display:flex;align-items:end"><button id="inviteBtn" class="full" type="submit">Send teacher invitation</button></div>
+        </form>
+      </section>
+      <section class="panel">
+        <h2 style="margin:0">Create an exam</h2>
+        <p class="muted">Create a text MCQ exam or a PDF with a digital answer sheet. Use zero-based answer indexes: 0 is the first option, 1 the second, and so on.</p>
+        <form id="createExamForm">
+          <div class="grid">
+            <div><label for="newExamTitle">Exam title</label><input id="newExamTitle" type="text" maxlength="180" placeholder="Grade 12 Physics Test" required></div>
+            <div><label for="newExamType">Exam type</label><select id="newExamType"><option value="text">Text questions</option><option value="pdf">PDF + bubble sheet</option></select></div>
+            <div><label for="newExamDuration">Duration (minutes)</label><input id="newExamDuration" type="number" min="5" max="300" value="60" required></div>
+            <div><label for="newExamPdf">PDF file (PDF exams only, max 3 MB)</label><input id="newExamPdf" type="file" accept="application/pdf,.pdf"></div>
+          </div>
+          <label for="newExamQuestions">Questions JSON</label>
+          <textarea id="newExamQuestions" rows="7" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#091321;color:var(--text);font:13px/1.5 ui-monospace,monospace" required>[
+  {"q":"What is the SI unit of force?","options":["Joule","Newton","Watt","Pascal"]}
+]</textarea>
+          <label for="newExamAnswerKey">Answer key JSON</label>
+          <textarea id="newExamAnswerKey" rows="3" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#091321;color:var(--text);font:13px/1.5 ui-monospace,monospace" required>[1]</textarea>
+          <button id="createExamBtn" class="full" type="submit" style="margin-top:12px">Create exam</button>
+        </form>
+      </section>
+      <section class="panel">
+        <div class="row-end"><h2 style="margin:0">School exams</h2><span id="examCount" class="muted">0 listed</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Exam</th><th>Type</th><th>Duration</th><th>Status</th><th>Action</th></tr></thead><tbody id="examRows"><tr><td colspan="5" class="muted">Select a school to load exams.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
+        <h2 style="margin:0">Issue student exam access</h2>
+        <p class="muted">Create a one-time code for a student. The code is shown only once and expires automatically.</p>
+        <form id="examAccessForm" class="grid">
+          <div><label for="accessExamId">Select exam</label><select id="accessExamId" required><option value="">Load an exam first</option></select></div>
+          <div><label for="accessStudentLabel">Student name or ID</label><input id="accessStudentLabel" type="text" maxlength="120" placeholder="Student 12-A-01" required></div>
+          <div><label for="accessExpiry">Code expires in (minutes)</label><input id="accessExpiry" type="number" min="5" max="1440" value="60" required></div>
+          <div style="display:flex;align-items:end"><button id="issueExamAccessBtn" class="full" type="submit">Generate one-time code</button></div>
+        </form>
+        <div id="accessCodeResult" class="notice hidden" role="status">
+          <strong>One-time student access code</strong>
+          <input id="generatedAccessCode" type="text" readonly aria-label="Generated student access code">
+          <button type="button" class="secondary" id="copyAccessCodeBtn">Copy code</button>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="row-end"><h2 style="margin:0">Exam submissions</h2><span id="attemptCount" class="muted">0 listed</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Candidate</th><th>Exam</th><th>Score</th><th>Status</th><th>Started</th><th>Submitted</th></tr></thead><tbody id="attemptRows"><tr><td colspan="6" class="muted">Select a school to load submissions.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="row-end"><h2 style="margin:0">Proctoring events</h2><span id="eventCount" class="muted">0 listed</span></div>
+        <p class="muted">Attempt-bound browser integrity signals. These are review indicators, not automatic proof of misconduct.</p>
+        <div style="overflow-x:auto"><table><thead><tr><th>Event</th><th>Candidate</th><th>Exam</th><th>Severity</th><th>Risk</th><th>Time</th></tr></thead><tbody id="eventRows"><tr><td colspan="6" class="muted">Select a school to load proctoring events.</td></tr></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="row-end"><h2 style="margin:0">School teachers</h2><span id="teacherCount" class="muted">0 listed</span></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th></tr></thead><tbody id="teacherRows"><tr><td colspan="3" class="muted">Select a school to load teachers.</td></tr></tbody></table></div>
+      </section>
+    </section>
+  </main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const client = window.EGP_Supabase?.getClient();
+  let schools = [];
+  let currentUser = null;
+  const message = (id, text, type = "") => {
+    const el = $(id); el.textContent = text; el.className = "notice" + (type ? " " + type : "");
+  };
+  const clearMessage = (id) => { $(id).className = "notice hidden"; };
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const selectedSchool = () => schools.find(s => s.id === $("schoolSelect").value);
+
+  async function loadSchools() {
+    const previousSchoolId = $("schoolSelect").value;
+    const result = await invoke("list_managed_schools");
+    schools = result.schools || [];
+
+    if (!schools.length) {
+      $("inviteBtn").disabled = true;
+      $("issueExamAccessBtn").disabled = true;
+      $("createExamBtn").disabled = true;
+      $("schoolSelect").innerHTML = '<option value="">No managed schools found</option>';
+      $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No schools are assigned to your account.</td></tr>';
+      $("teacherCount").textContent = "0 listed";
+      return;
+    }
+
+    $("schoolSelect").innerHTML = schools.map(s =>
+      '<option value="' + escapeHtml(s.id) + '">' + escapeHtml(s.name) +
+      (s.status === "suspended" ? " — suspended" : "") + '</option>'
+    ).join("");
+
+    if (schools.some(s => s.id === previousSchoolId)) {
+      $("schoolSelect").value = previousSchoolId;
+    }
+    await loadTeachers();
+    await loadExams();
+    await loadExamAttempts();
+    await loadExamEvents();
+  }
+
+  async function invoke(action, extra = {}) {
+    const { data, error } = await client.functions.invoke("school-admin", {
+      body: { action, school_id: $("schoolSelect").value, ...extra }
+    });
+    if (error) {
+      let detail = data?.error || error.message || "Request failed.";
+      if (error.context && typeof error.context.json === "function") {
+        try {
+          const payload = await error.context.json();
+          if (payload?.error) detail = payload.error;
+        } catch (_) {}
+      }
+      throw new Error(detail);
+    }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+
+  async function loadTeachers() {
+    clearMessage("appMessage");
+    const school = selectedSchool();
+    $("inviteBtn").disabled = !school || school.status !== "active";
+    $("issueExamAccessBtn").disabled = !school || school.status !== "active";
+    $("createExamBtn").disabled = !school || school.status !== "active";
+    if (!school) {
+      $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">No school selected.</td></tr>';
+      $("teacherCount").textContent = "0 listed"; return;
+    }
+    if (school.status !== "active") {
+      $("teacherRows").innerHTML = '<tr><td colspan="3" class="muted">This school is suspended.</td></tr>';
+      $("teacherCount").textContent = "0 listed"; return;
+    }
+    try {
+      const result = await invoke("list_teachers");
+      const rows = result.teachers || [];
+      $("teacherCount").textContent = rows.length + " listed";
+      $("teacherRows").innerHTML = rows.length ? rows.map(t =>
+        "<tr><td>" + escapeHtml(t.email) + "</td><td><span class='pill'>" + escapeHtml(t.role) + "</span></td><td>" +
+        escapeHtml(t.created_at ? new Date(t.created_at).toLocaleDateString() : "—") + "</td></tr>"
+      ).join("") : '<tr><td colspan="3" class="muted">No teachers have been invited yet.</td></tr>';
+      return true;
+    } catch (error) {
+      message("appMessage", error.message, "error");
+      return false;
+    }
+  }
+
+  async function loadExams() {
+    const school = selectedSchool();
+    const select = $("accessExamId");
+    if (!school || school.status !== "active") {
+      $("issueExamAccessBtn").disabled = true;
+      select.innerHTML = '<option value="">No active school selected</option>';
+      $("examRows").innerHTML = '<tr><td colspan="5" class="muted">No active school selected.</td></tr>';
+      $("examCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exams");
+      const exams = result.exams || [];
+      $("examCount").textContent = exams.length + " listed";
+      $("issueExamAccessBtn").disabled = true;
+      select.innerHTML = exams.length
+        ? '<option value="">Select an exam</option>' + exams.map(exam =>
+            '<option value="' + escapeHtml(exam.id) + '">' + escapeHtml(exam.exam_title) +
+            ' (' + escapeHtml(exam.status) + ')</option>'
+          ).join("")
+        : '<option value="">No exams found</option>';
+
+      $("examRows").innerHTML = exams.length ? exams.map(exam => {
+        const nextStatus = exam.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
+        const actionLabel = nextStatus === "PAUSED" ? "Pause" : "Activate";
+        return '<tr><td>' + escapeHtml(exam.exam_title) + '</td><td>' + escapeHtml(exam.exam_type) +
+          '</td><td>' + escapeHtml(exam.duration_minutes) + ' min</td><td>' + escapeHtml(exam.status) +
+          '</td><td><button type="button" class="secondary exam-status-btn" data-exam-id="' +
+          escapeHtml(exam.id) + '" data-next-status="' + nextStatus + '">' + actionLabel + '</button></td></tr>';
+      }).join("") : '<tr><td colspan="5" class="muted">No exams have been created yet.</td></tr>';
+
+      document.querySelectorAll(".exam-status-btn").forEach(button => {
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            const updated = await invoke("set_exam_status", {
+              exam_id: button.dataset.examId,
+              status: button.dataset.nextStatus
+            });
+            await loadExams();
+            message("appMessage", updated.warning || ("Exam status changed to " + updated.exam.status + "."), updated.warning ? "error" : "success");
+          } catch (error) {
+            message("appMessage", error.message, "error");
+            button.disabled = false;
+          }
+        });
+      });
+    } catch (error) {
+      $("issueExamAccessBtn").disabled = true;
+      message("appMessage", error.message, "error");
+    }
+  }
+
+  async function loadExamAttempts() {
+    const school = selectedSchool();
+    if (!school || school.status !== "active") {
+      $("attemptRows").innerHTML = '<tr><td colspan="6" class="muted">No active school selected.</td></tr>';
+      $("attemptCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exam_attempts");
+      const attempts = result.attempts || [];
+      $("attemptCount").textContent = attempts.length + " listed";
+      $("attemptRows").innerHTML = attempts.length ? attempts.map(attempt => {
+        const score = attempt.score === null || attempt.score === undefined
+          ? "—"
+          : escapeHtml(attempt.score) + " / " + escapeHtml(attempt.total_questions);
+        const status = attempt.submitted_at ? "Submitted" : "In progress";
+        const started = attempt.started_at ? new Date(attempt.started_at).toLocaleString() : "—";
+        const submitted = attempt.submitted_at ? new Date(attempt.submitted_at).toLocaleString() : "—";
+        return '<tr><td>' + escapeHtml(attempt.student_label) + '</td><td>' + escapeHtml(attempt.exam_title) +
+          '</td><td>' + score + '</td><td>' + status + '</td><td>' + escapeHtml(started) +
+          '</td><td>' + escapeHtml(submitted) + '</td></tr>';
+      }).join("") : '<tr><td colspan="6" class="muted">No exam attempts yet.</td></tr>';
+    } catch (error) {
+      $("attemptRows").innerHTML = '<tr><td colspan="6" class="muted">Could not load exam submissions.</td></tr>';
+      message("appMessage", error.message, "error");
+    }
+  }
+
+  async function loadExamEvents() {
+    const school = selectedSchool();
+    if (!school || school.status !== "active") {
+      $("eventRows").innerHTML = '<tr><td colspan="6" class="muted">No active school selected.</td></tr>';
+      $("eventCount").textContent = "0 listed";
+      return;
+    }
+
+    try {
+      const result = await invoke("list_exam_events");
+      const events = result.events || [];
+      $("eventCount").textContent = events.length + " listed";
+      $("eventRows").innerHTML = events.length ? events.map(event => {
+        const time = event.created_at ? new Date(event.created_at).toLocaleString() : "—";
+        const severity = String(event.severity || "info").toUpperCase();
+        return '<tr><td>' + escapeHtml(event.event_type) + '</td><td>' +
+          escapeHtml(event.student_label) + '</td><td>' + escapeHtml(event.exam_title) +
+          '</td><td>' + escapeHtml(severity) + '</td><td>' +
+          escapeHtml(event.risk_points) + '</td><td>' + escapeHtml(time) + '</td></tr>';
+      }).join("") : '<tr><td colspan="6" class="muted">No proctoring events recorded.</td></tr>';
+    } catch (error) {
+      $("eventRows").innerHTML = '<tr><td colspan="6" class="muted">Could not load proctoring events.</td></tr>';
+      message("appMessage", error.message, "error");
+    }
+  }
+
+  async function showApp(session) {
+    currentUser = session.user;
+    $("loginPanel").classList.add("hidden"); $("appPanel").classList.remove("hidden");
+    try { await loadSchools(); }
+    catch (error) { message("appMessage", error.message, "error"); }
+  }
+
+  $("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!client) return message("loginMessage", "Supabase client could not initialize.", "error");
+    $("loginBtn").disabled = true;
+    try {
+      const { data, error } = await client.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+      if (error) throw error;
+      await showApp(data.session);
+    } catch (error) { message("loginMessage", error.message || "Sign in failed.", "error"); }
+    finally { $("loginBtn").disabled = false; }
+  });
+
+  $("inviteForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedSchool()) return message("appMessage", "Select a school first.", "error");
+    $("inviteBtn").disabled = true;
+    try {
+      const result = await invoke("invite_teacher", { email: $("teacherEmail").value.trim() });
+      $("teacherEmail").value = "";
+      const teachersLoaded = await loadTeachers();
+      if (result.warning) {
+        message("appMessage", "Invitation sent to " + result.teacher.email + ". " + result.warning, "error");
+      } else if (!teachersLoaded) {
+        message("appMessage", "Invitation sent to " + result.teacher.email + ", but the teacher list could not refresh. Use Refresh to try again.", "error");
+      } else {
+        message("appMessage", "Invitation sent to " + result.teacher.email + ".", "success");
+      }
+    } catch (error) { message("appMessage", error.message, "error"); }
+    finally { $("inviteBtn").disabled = selectedSchool()?.status !== "active"; }
+  });
+
+  $("createExamForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedSchool() || selectedSchool().status !== "active") {
+      return message("appMessage", "Select an active school first.", "error");
+    }
+
+    $("createExamBtn").disabled = true;
+    try {
+      let questions;
+      let answerKey;
+      try {
+        questions = JSON.parse($("newExamQuestions").value);
+        answerKey = JSON.parse($("newExamAnswerKey").value);
+      } catch (_) {
+        throw new Error("Questions and answer key must contain valid JSON.");
+      }
+
+      const examType = $("newExamType").value;
+      let pdfDataUrl = null;
+      if (examType === "pdf") {
+        const file = $("newExamPdf").files?.[0];
+        if (!file || file.type !== "application/pdf" || file.size > 3 * 1024 * 1024) {
+          throw new Error("Choose a valid PDF smaller than 3 MB.");
+        }
+        pdfDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read the PDF file."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const result = await invoke("create_exam", {
+        exam_title: $("newExamTitle").value.trim(),
+        exam_type: examType,
+        duration_minutes: Number($("newExamDuration").value),
+        questions,
+        answer_key: answerKey,
+        pdf_data_url: pdfDataUrl
+      });
+
+      await loadExams();
+      $("accessExamId").value = result.exam.id;
+      $("issueExamAccessBtn").disabled = false;
+      message("appMessage", result.warning || ("Exam created: " + result.exam.exam_title + ". Exam ID: " + result.exam.id), result.warning ? "error" : "success");
+    } catch (error) {
+      message("appMessage", error.message, "error");
+    } finally {
+      $("createExamBtn").disabled = selectedSchool()?.status !== "active";
+    }
+  });
+
+  $("accessExamId").addEventListener("change", () => {
+    $("issueExamAccessBtn").disabled =
+      !selectedSchool() || selectedSchool().status !== "active" || !$("accessExamId").value;
+  });
+
+  $("examAccessForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedSchool() || selectedSchool().status !== "active") {
+      return message("appMessage", "Select an active school first.", "error");
+    }
+
+    $("issueExamAccessBtn").disabled = true;
+    $("accessCodeResult").className = "notice hidden";
+    try {
+      const result = await invoke("issue_exam_access", {
+        exam_id: $("accessExamId").value.trim(),
+        student_label: $("accessStudentLabel").value.trim(),
+        expires_in_minutes: Number($("accessExpiry").value)
+      });
+      $("generatedAccessCode").value = result.access_code;
+      $("accessCodeResult").className = "notice success";
+      message("appMessage", result.warning || ("One-time code created for " + result.student_label + ". Share it securely before " + new Date(result.expires_at).toLocaleString() + "."), result.warning ? "error" : "success");
+    } catch (error) {
+      message("appMessage", error.message, "error");
+    } finally {
+      $("issueExamAccessBtn").disabled = selectedSchool()?.status !== "active";
+    }
+  });
+
+  $("copyAccessCodeBtn").addEventListener("click", async () => {
+    const code = $("generatedAccessCode").value;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      message("appMessage", "Access code copied. Share it only with the intended student.", "success");
+    } catch (_) {
+      $("generatedAccessCode").select();
+      message("appMessage", "Clipboard access was blocked. Select and copy the code manually.", "error");
+    }
+  });
+
+  $("schoolSelect").addEventListener("change", async () => {
+    await loadTeachers();
+    await loadExams();
+    await loadExamAttempts();
+    await loadExamEvents();
+  });
+  $("refreshBtn").addEventListener("click", async () => {
+    try { await loadSchools(); message("appMessage", "School data refreshed.", "success"); }
+    catch (error) { message("appMessage", error.message, "error"); }
+  });
+  $("signOutBtn").addEventListener("click", async () => { await client.auth.signOut(); $("appPanel").classList.add("hidden"); $("loginPanel").classList.remove("hidden"); });
+  if (client) client.auth.getSession().then(({ data }) => { if (data.session) showApp(data.session); });
+})();
+</script>
+</body>
+</html>
