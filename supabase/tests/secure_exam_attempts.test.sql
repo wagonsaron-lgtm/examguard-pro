@@ -2,7 +2,9 @@ insert into auth.users(id)
 values ('11111111-1111-4111-8111-111111111111');
 
 insert into public.schools(id, code, status)
-values ('22222222-2222-4222-8222-222222222222', 'test-school', 'active');
+values
+  ('22222222-2222-4222-8222-222222222222', 'test-school', 'active'),
+  ('44444444-4444-4444-8444-444444444444', 'other-school', 'active');
 
 insert into public.school_exams(
   id, school_id, school_uuid, exam_title, exam_type, duration_minutes,
@@ -27,6 +29,19 @@ insert into public.exam_access_codes(
   '33333333-3333-4333-8333-333333333333',
   repeat('a', 64),
   'Test Candidate',
+  '11111111-1111-4111-8111-111111111111',
+  now() + interval '1 hour'
+);
+
+-- Deliberately mismatched tenant ownership: this code belongs to school B,
+-- while its exam belongs to school A. The start RPC must reject the pair.
+insert into public.exam_access_codes(
+  school_uuid, exam_id, code_hash, student_label, created_by, expires_at
+) values (
+  '44444444-4444-4444-8444-444444444444',
+  '33333333-3333-4333-8333-333333333333',
+  repeat('c', 64),
+  'Cross-school Candidate',
   '11111111-1111-4111-8111-111111111111',
   now() + interval '1 hour'
 );
@@ -125,6 +140,15 @@ begin
     raise exception 'one-time access code was reused';
   exception when sqlstate 'P0001' then
     if sqlerrm not like '%ACCESS_CODE_INVALID_OR_USED%' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.start_exam_attempt(repeat('c', 64), repeat('d', 64));
+    raise exception 'cross-school access code was accepted for another school exam';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like '%EXAM_UNAVAILABLE%' then
       raise;
     end if;
   end;
