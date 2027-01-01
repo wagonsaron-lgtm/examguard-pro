@@ -165,6 +165,9 @@ as $$
 declare
   v_attempt public.exam_attempts%rowtype;
   v_school_status text;
+  v_school_code text;
+  v_exam_school_id text;
+  v_exam_school_uuid uuid;
   v_exam_status text;
   v_exam_active boolean;
 begin
@@ -182,16 +185,21 @@ begin
     raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_RESUMABLE';
   end if;
 
-  select s.status into v_school_status
+  select s.status, s.code into v_school_status, v_school_code
   from public.schools s
   where s.id = v_attempt.school_uuid;
 
-  select e.status, e.is_active into v_exam_status, v_exam_active
+  select e.school_id, e.school_uuid, e.status, e.is_active
+  into v_exam_school_id, v_exam_school_uuid, v_exam_status, v_exam_active
   from public.school_exams e
   where e.id = v_attempt.exam_id;
 
   if v_school_status is distinct from 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
+  end if;
+  if v_exam_school_id is distinct from v_school_code
+     or (v_exam_school_uuid is not null and v_exam_school_uuid is distinct from v_attempt.school_uuid) then
+    raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
   end if;
   if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' or v_exam_active is distinct from true then
     raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
@@ -223,6 +231,9 @@ declare
   v_questions jsonb;
   v_exam_type text;
   v_school_status text;
+  v_school_code text;
+  v_exam_school_id text;
+  v_exam_school_uuid uuid;
   v_question jsonb;
   v_option_count integer;
   v_total integer;
@@ -247,17 +258,21 @@ begin
     raise exception using errcode = 'P0001', message = 'ATTEMPT_NOT_FOUND';
   end if;
 
-  select e.answer_key, e.questions_json, e.exam_type
-  into v_key, v_questions, v_exam_type
+  select e.answer_key, e.questions_json, e.exam_type, e.school_id, e.school_uuid
+  into v_key, v_questions, v_exam_type, v_exam_school_id, v_exam_school_uuid
   from public.school_exams e
   where e.id = v_attempt.exam_id;
 
-  select s.status into v_school_status
+  select s.status, s.code into v_school_status, v_school_code
   from public.schools s
   where s.id = v_attempt.school_uuid;
 
   if v_school_status is distinct from 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
+  end if;
+  if v_exam_school_id is distinct from v_school_code
+     or (v_exam_school_uuid is not null and v_exam_school_uuid is distinct from v_attempt.school_uuid) then
+    raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
   end if;
 
   if v_attempt.submitted_at is not null then
@@ -392,6 +407,9 @@ as $$
 declare
   v_attempt public.exam_attempts%rowtype;
   v_school_status text;
+  v_school_code text;
+  v_exam_school_id text;
+  v_exam_school_uuid uuid;
   v_exam_status text;
   v_exam_active boolean;
   v_risk integer;
@@ -427,14 +445,19 @@ begin
     raise exception using errcode = 'P0001', message = 'ATTEMPT_EXPIRED';
   end if;
 
-  select s.status into v_school_status
+  select s.status, s.code into v_school_status, v_school_code
   from public.schools s where s.id = v_attempt.school_uuid;
   if v_school_status is distinct from 'active' then
     raise exception using errcode = 'P0001', message = 'SCHOOL_UNAVAILABLE';
   end if;
 
-  select e.status, e.is_active into v_exam_status, v_exam_active
+  select e.school_id, e.school_uuid, e.status, e.is_active
+  into v_exam_school_id, v_exam_school_uuid, v_exam_status, v_exam_active
   from public.school_exams e where e.id = v_attempt.exam_id;
+  if v_exam_school_id is distinct from v_school_code
+     or (v_exam_school_uuid is not null and v_exam_school_uuid is distinct from v_attempt.school_uuid) then
+    raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
+  end if;
   if upper(coalesce(v_exam_status, '')) <> 'ACTIVE' or v_exam_active is distinct from true then
     raise exception using errcode = 'P0001', message = 'EXAM_UNAVAILABLE';
   end if;
