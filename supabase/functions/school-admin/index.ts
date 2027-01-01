@@ -560,8 +560,24 @@ Deno.serve(async (req: Request) => {
         return json(400, { error: "Enter a valid teacher email address." });
       }
 
+      const redirectSetting = Deno.env.get("EGP_TEACHER_INVITE_REDIRECT_URL")?.trim();
+      let inviteRedirectTo = "";
+      try {
+        if (!redirectSetting) throw new Error("Missing redirect setting.");
+        const parsedRedirect = new URL(redirectSetting);
+        if (parsedRedirect.protocol !== "https:" || parsedRedirect.hash) {
+          throw new Error("Invitation redirect must be an HTTPS URL without a fragment.");
+        }
+        inviteRedirectTo = parsedRedirect.toString();
+      } catch (_) {
+        console.error("Teacher invitation redirect is not configured with a valid HTTPS URL.");
+        return json(500, {
+          error: "Teacher invitation is not configured yet. Ask the platform administrator to set the staging invitation redirect URL."
+        });
+      }
+
       const { data: invitation, error: invitationError } =
-        await admin.auth.admin.inviteUserByEmail(email);
+        await admin.auth.admin.inviteUserByEmail(email, { redirectTo: inviteRedirectTo });
 
       if (invitationError || !invitation.user) {
         const message = invitationError?.message ?? "Invitation could not be created.";
