@@ -33,6 +33,9 @@
 
       this.onStatus("Browser session monitoring is active. Camera, microphone, and live CCTV are not enabled in this pilot.");
       await this.report("PROCTORING_STARTED", true);
+      // Submission can stop monitoring while the initial event request is pending.
+      // Do not create a heartbeat interval after that stop has already completed.
+      if (!this.running) return;
       this.heartbeatId = window.setInterval(() => this.report("HEARTBEAT", true), 30000);
     }
 
