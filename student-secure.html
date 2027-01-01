@@ -219,36 +219,72 @@
       if (remaining <= 0 && !submitting) submitExam(true);
     }
 
+    function showExamLoadError(error) {
+      $("accessPanel").classList.add("hidden");
+      $("examPanel").classList.remove("hidden");
+      $("submitBtn").disabled = true;
+      showMessage(
+        "submitMessage",
+        "The exam could not be displayed. Your active session token has been preserved. Refresh this page to retry recovery, or contact your school administrator.\n" +
+          (error && error.message ? error.message : "Unknown display error."),
+        "error"
+      );
+    }
+
     async function startWithCode(code) {
       $("startBtn").disabled = true;
       hideMessage("accessMessage");
+      let result;
       try {
-        const result = await invoke("start_attempt", { access_code: code });
-        session = result;
-        sessionStorage.setItem(TOKEN_KEY, result.attempt_token);
-        renderExam();
+        result = await invoke("start_attempt", { access_code: code });
       } catch (error) {
         sessionStorage.removeItem(TOKEN_KEY);
         session = null;
         $("examPanel").classList.add("hidden");
         $("accessPanel").classList.remove("hidden");
         showMessage("accessMessage", error.message, "error");
+        $("startBtn").disabled = false;
+        return;
+      }
+
+      session = result;
+      try {
+        sessionStorage.setItem(TOKEN_KEY, result.attempt_token);
+      } catch (_) {
+        showMessage(
+          "accessMessage",
+          "This browser could not save the recovery token. Keep this tab open until you submit the exam.",
+          "error"
+        );
+      }
+
+      try {
+        renderExam();
+      } catch (error) {
+        showExamLoadError(error);
       } finally {
         $("startBtn").disabled = false;
       }
     }
 
     async function resumeExisting(token) {
+      let result;
       try {
-        const result = await invoke("resume_attempt", { attempt_token: token });
-        session = { ...result, attempt_token: token };
-        renderExam();
+        result = await invoke("resume_attempt", { attempt_token: token });
       } catch (error) {
         sessionStorage.removeItem(TOKEN_KEY);
         session = null;
         $("examPanel").classList.add("hidden");
         $("accessPanel").classList.remove("hidden");
         showMessage("accessMessage", error.message + " Enter a new code if your school issues one.", "error");
+        return;
+      }
+
+      session = { ...result, attempt_token: token };
+      try {
+        renderExam();
+      } catch (error) {
+        showExamLoadError(error);
       }
     }
 
