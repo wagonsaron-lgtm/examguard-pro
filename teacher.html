@@ -11,6 +11,20 @@
 <header><div class="brand">EXAMGUARD <span>PRO</span></div><small>Teacher monitoring workspace</small></header>
 <main>
 <section id="loginPanel" class="panel auth"><div class="eyebrow">SCHOOL STAFF ACCESS</div><h1>Teacher sign in</h1><p class="muted">Use the account assigned by your school administrator.</p><form id="loginForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button class="full" id="loginBtn">Sign in</button></form><div id="loginMessage" class="notice hidden" role="status"></div></section>
+
+<section id="inviteSetupPanel" class="panel auth hidden">
+  <div class="eyebrow">ACCOUNT INVITATION</div>
+  <h1>Set your password</h1>
+  <p class="muted">Your school invitation has been verified. Create a password to activate your teacher account.</p>
+  <form id="inviteSetupForm">
+    <label for="invitePassword">New password</label>
+    <input id="invitePassword" type="password" autocomplete="new-password" minlength="10" required>
+    <label for="invitePasswordConfirm">Confirm password</label>
+    <input id="invitePasswordConfirm" type="password" autocomplete="new-password" minlength="10" required>
+    <button class="full" id="inviteSetupBtn" type="submit">Set password and continue</button>
+  </form>
+  <div id="inviteSetupMessage" class="notice hidden" role="status"></div>
+</section>
 <section id="appPanel" class="hidden"><div class="bar"><div><div class="eyebrow">STAFF CONSOLE</div><h1>Exam monitoring</h1><p class="muted">Review exams, student submissions, and browser integrity events for your assigned school.</p></div><button class="secondary" id="signOutBtn">Sign out</button></div>
 <section class="panel"><div class="bar"><div><h2 class="section-title">Assigned school</h2><span class="sub">Your staff membership determines access.</span></div><button class="secondary" id="refreshBtn">Refresh data</button></div><label for="schoolSelect">School</label><select id="schoolSelect"><option value="">Loading…</option></select><div id="appMessage" class="notice hidden" role="status"></div></section>
 <div class="cards"><div class="metric"><strong id="metricExams">—</strong><span>Exams listed</span></div><div class="metric"><strong id="metricAttempts">—</strong><span>Student attempts</span></div><div class="metric"><strong id="metricEvents">—</strong><span>Integrity events</span></div></div>
@@ -19,7 +33,7 @@
 <section class="panel"><div class="bar"><h2 class="section-title">Integrity event review</h2><span class="sub">Latest 200 events</span></div><p class="muted">Browser signals are review indicators, not proof of misconduct. They must not be used alone to penalize a student.</p><div class="tablewrap"><table><thead><tr><th>Event</th><th>Candidate</th><th>Exam</th><th>Severity</th><th>Risk</th><th>Recorded</th></tr></thead><tbody id="eventRows"><tr><td colspan="6" class="empty">Select a school.</td></tr></tbody></table></div></section>
 <p class="sub">Teacher and invigilator access is read-only. Exam creation, access-code issuance, and status changes remain restricted to school owners and administrators.</p></section></main>
 <script>
-(()=>{const $=id=>document.getElementById(id);const client=window.EGP_Supabase?.getClient();let schools=[];const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const msg=(id,t,k="")=>{$(id).textContent=t;$(id).className="notice"+(k?" "+k:"")};const clear=id=>{$(id).className="notice hidden"};const selected=()=>schools.find(s=>s.id===$("schoolSelect").value);
+(()=>{const $=id=>document.getElementById(id);const client=window.EGP_Supabase?.getClient();const inviteCallback=new URLSearchParams(window.location.hash.replace(/^#/,"")).get("type")==="invite";let schools=[];const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));const msg=(id,t,k="")=>{$(id).textContent=t;$(id).className="notice"+(k?" "+k:"")};const clear=id=>{$(id).className="notice hidden"};const selected=()=>schools.find(s=>s.id===$("schoolSelect").value);
 async function invoke(action){const{data,error}=await client.functions.invoke("school-admin",{body:{action,school_id:$("schoolSelect").value}});if(error)throw new Error(data?.error||error.message||"Request failed.");if(data?.error)throw new Error(data.error);return data}
 async function loadSchools(){const{data,error}=await client.functions.invoke("school-admin",{body:{action:"list_staff_schools"}});if(error)throw new Error(data?.error||error.message);schools=data?.schools||[];$("schoolSelect").innerHTML=schools.length?schools.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.role)+'</option>').join(""):'<option value="">No assigned schools</option>';if(!schools.length){msg("appMessage","No school staff membership was found. Ask your school administrator to assign your account.","error");return}await refresh()}
 async function refresh(){const s=selected();if(!s)return;if(s.status!=="active"){msg("appMessage","This school is suspended. Monitoring data is unavailable.","error");return}clear("appMessage");$("examRows").innerHTML='<tr><td colspan="4" class="empty">Loading…</td></tr>';$("attemptRows").innerHTML='<tr><td colspan="6" class="empty">Loading…</td></tr>';$("eventRows").innerHTML='<tr><td colspan="6" class="empty">Loading…</td></tr>';
@@ -27,8 +41,27 @@ try{const[a,b,c]=await Promise.all([invoke("list_exams"),invoke("list_exam_attem
 $("examRows").innerHTML=exams.length?exams.map(e=>'<tr><td>'+esc(e.exam_title)+'</td><td>'+esc(e.exam_type)+'</td><td>'+esc(e.duration_minutes)+' min</td><td><span class="tag '+(e.status==="ACTIVE"?"":"warn")+'">'+esc(e.status)+'</span></td></tr>').join(""):'<tr><td colspan="4" class="empty">No exams have been created.</td></tr>';
 $("attemptRows").innerHTML=attempts.length?attempts.map(a=>'<tr><td>'+esc(a.student_label)+'</td><td>'+esc(a.exam_title)+'</td><td>'+(a.score==null?"—":esc(a.score)+" / "+esc(a.total_questions))+'</td><td><span class="tag '+(a.submitted_at?"":"warn")+'">'+(a.submitted_at?"Submitted":"In progress")+'</span></td><td>'+esc(a.started_at?new Date(a.started_at).toLocaleString():"—")+'</td><td>'+esc(a.submitted_at?new Date(a.submitted_at).toLocaleString():"—")+'</td></tr>').join(""):'<tr><td colspan="6" class="empty">No student attempts yet.</td></tr>';
 $("eventRows").innerHTML=events.length?events.map(e=>'<tr><td>'+esc(e.event_type)+'</td><td>'+esc(e.student_label)+'</td><td>'+esc(e.exam_title)+'</td><td><span class="tag info">'+esc(String(e.severity||"info").toUpperCase())+'</span></td><td>'+esc(e.risk_points)+'</td><td>'+esc(e.created_at?new Date(e.created_at).toLocaleString():"—")+'</td></tr>').join(""):'<tr><td colspan="6" class="empty">No integrity events recorded.</td></tr>'}catch(e){msg("appMessage",e.message,"error")}}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginBtn").disabled=true;clear("loginMessage");try{if(!client)throw new Error("Supabase client is not configured.");const{error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");await loadSchools()}catch(e){msg("loginMessage",e.message||"Sign-in failed.","error")}finally{$("loginBtn").disabled=false}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginBtn").disabled=true;clear("loginMessage");try{if(!client)throw new Error("Supabase client is not configured.");const{error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await showWorkspace()}catch(e){msg("loginMessage",e.message||"Sign-in failed.","error")}finally{$("loginBtn").disabled=false}});
+
+async function showWorkspace(){ $("inviteSetupPanel").classList.add("hidden"); $("loginPanel").classList.add("hidden"); $("appPanel").classList.remove("hidden"); await loadSchools(); }
+$("inviteSetupForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const password=$("invitePassword").value;
+ const confirmation=$("invitePasswordConfirm").value;
+ if(password.length<10){msg("inviteSetupMessage","Use a password with at least 10 characters.","error");return}
+ if(password!==confirmation){msg("inviteSetupMessage","The passwords do not match.","error");return}
+ $("inviteSetupBtn").disabled=true;clear("inviteSetupMessage");
+ try{
+   if(!client)throw new Error("Supabase client is not configured.");
+   const{data,error}=await client.auth.updateUser({password});
+   if(error)throw error;
+   if(!data?.user)throw new Error("Password update could not be confirmed. Sign in and try again.");
+   window.history.replaceState({},document.title,window.location.pathname+window.location.search);
+   await showWorkspace();
+ }catch(error){msg("inviteSetupMessage",error.message||"Could not set your password.","error")}
+ finally{$("inviteSetupBtn").disabled=false}
+});
 $("refreshBtn").addEventListener("click",refresh);$("schoolSelect").addEventListener("change",refresh);$("signOutBtn").addEventListener("click",async()=>{await client.auth.signOut();$("appPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden")});
-if(client)client.auth.getSession().then(async({data})=>{if(data.session){$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");try{await loadSchools()}catch(e){msg("appMessage",e.message,"error")}}});
+if(client)client.auth.getSession().then(async({data,error})=>{if(inviteCallback){$("loginPanel").classList.add("hidden");$("appPanel").classList.add("hidden");$("inviteSetupPanel").classList.remove("hidden");if(error||!data?.session)msg("inviteSetupMessage","The invitation could not be verified. Request a fresh invitation from your school administrator.","error");return}if(data?.session){try{await showWorkspace()}catch(e){msg("appMessage",e.message,"error")}}});
 })();
 </script></body></html>
