@@ -33,6 +33,35 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+async function readBodyLimited(req: Request, maxBytes: number): Promise<string | null> {
+  const declaredLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
+  if (!req.body) return "";
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function sanitizeQuestions(raw: unknown): unknown[] {
   const source = Array.isArray(raw)
     ? raw
@@ -80,8 +109,8 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
-    const rawBody = await req.text();
-    if (rawBody.length > 64_000) return json(413, { error: "Request is too large." });
+    const rawBody = await readBodyLimited(req, 64_000);
+    if (rawBody === null) return json(413, { error: "Request is too large." });
     let body: Record<string, unknown> | null = null;
     try {
       body = JSON.parse(rawBody);
